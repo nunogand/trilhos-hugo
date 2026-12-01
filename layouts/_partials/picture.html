@@ -10,7 +10,9 @@
 
   Todos os formatos do preset, exceto o último, viram <source>; o último é o <img> de recurso.
 */ -}}
-{{- $img := .img -}}
+{{- $imgOriginal := .img -}}
+{{- $img := $imgOriginal.Filter images.AutoOrient -}}
+
 {{- $conf := index hugo.Data.picture.presets .preset -}}
 {{- if not $conf }}{{ errorf "picture.html: o preset %q não existe em data/picture.yml" .preset }}{{ end -}}
 {{- $attrs := $conf.attributes | default (dict) -}}
