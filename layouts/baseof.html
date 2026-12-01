@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+{{- block "head" . }}{{ partial "head.html" . }}{{ end }}
+{{- block "head_extra" . }}{{ end }}
+</head>
+<body>
+{{- block "header" . }}
+  <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+  {{ partial "navigation.html" (.Params.nav | default (cond (eq .Section "trilhos") "percursos" "")) }}
+{{- end }}
+
+{{- block "main" . }}{{ end }}
+
+{{- block "footer" . }}
+{{ partial "footer.html" . }}
+{{- end }}
+
+{{- block "scripts" . }}
+  <script src="{{ "assets/js/site.js" | relURL }}" defer></script>
+{{- end }}
+</body>
+</html>

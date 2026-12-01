@@ -1,0 +1,18 @@
+{{- /*
+  Marcação do slideshow Ken Burns. Contexto: lista de imagens (ver front-images.html).
+  - --slide-count e --i alimentam a temporização em assets/css/entrada.css.
+  - A 1.ª imagem tem prioridade de carregamento; as restantes ficam com prioridade baixa.
+  - 1 só imagem  → classe slideshow--single (sem transições, apenas movimento).
+  - 0 imagens    → não mostra nada (fica o fundo escuro).
+*/ -}}
+{{- $imgs := . | default (slice) -}}
+{{- $n := len $imgs -}}
+{{- if gt $n 0 }}
+<div class="slideshow{{ if eq $n 1 }} slideshow--single{{ end }}" style="{{ printf "--slide-count: %d" $n | safeCSS }}" aria-hidden="true">
+  {{- range $i, $img := $imgs }}
+  <div class="slideshow-image" style="{{ printf "--i: %d" $i | safeCSS }}">
+    {{ partial "picture.html" (dict "img" $img "preset" "front_slideshow" "extra" (printf `fetchpriority="%s"` (cond (eq $i 0) "high" "low"))) }}
+  </div>
+  {{- end }}
+</div>
+{{- end }}

@@ -1,0 +1,140 @@
+{{- /*
+  Página de um trilho (content/trilhos/<slug>/index.md, um page bundle).
+  Front matter reconhecido:
+    title · description · date · places
+    cover: capa.jpg        opcional; fixa a capa (cartões e hero). Sem isto, escolha estável entre as fotografias
+    hero_image: foto.jpg   opcional; só para o hero (ficheiro do bundle, ficheiro de assets/front/ ou URL)
+    captions:              opcional; legenda por nome de ficheiro   (IMG_0012.jpg: Ponte sobre o rio)
+
+  Do bundle vêm: o 1.º .gpx (por ordem alfabética) e as imagens (por ordem de nome).
+  Hero: hero_image → capa (cover/escolha estável) → imagem por omissão.
+*/ -}}
+
+{{ define "head_extra" }}
+  <!-- Leaflet CSS: obrigatório para o mapa. -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+{{ end }}
+
+{{ define "main" }}
+{{- $photos := partial "bundle-photos.html" . -}}
+
+{{- /* GPX */ -}}
+{{- $gpx := "" -}}
+{{- with .Resources.Match "*.gpx" }}{{ $gpx = index . 0 }}{{ end -}}
+
+{{- /* Imagem do hero */ -}}
+{{- $heroURL := "" -}}
+{{- with .Params.hero_image }}{{ $heroURL = partial "image-url.html" (dict "src" . "width" 1920 "page" $) }}{{ end -}}
+{{- if not $heroURL -}}
+  {{- $cover := partial "cover.html" . -}}
+  {{- with $cover.img }}{{ $heroURL = partial "image-url.html" (dict "src" . "width" 1920) }}
+  {{- else with $cover.url }}{{ $heroURL = . }}{{ end -}}
+{{- end -}}
+{{- if not $heroURL }}{{ $heroURL = site.Params.trilho_default_hero | default "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80" }}{{ end -}}
+{{- $heroURL = replace $heroURL "'" "%27" -}}
+
+{{- $text := .RawContent | strings.TrimSpace -}}
+
+<!-- LOADER INICIAL (escondido por trilho.js) -->
+<div class="page-loader" id="page-loader" role="status">
+  <div class="spinner"></div>
+  <p>A carregar trilho...</p>
+</div>
+
+<!-- HERO -->
+<header class="hero" style="{{ printf "--hero-image:url('%s')" $heroURL | safeCSS }}">
+  <div class="hero-content">
+    <h1>{{ .Title }}</h1>
+    {{ with .Description }}<p>{{ . }}</p>{{ end }}
+    <div class="hero-cta"><a class="button" href="#map-section">Ver mapa</a></div>
+  </div>
+</header>
+
+<!-- Dados para o JavaScript: caminho do GPX e pasta (usada em mensagens de erro) -->
+<main id="conteudo"
+      data-gpx="{{ with $gpx }}{{ .RelPermalink }}{{ end }}"
+      data-folder="{{ printf "content/trilhos/%s/" .File.ContentBaseName }}">
+
+  {{- if $text }}
+  <!-- TEXTO DO POST -->
+  <section class="section" id="text-section" aria-label="Sobre o percurso">
+    <div class="container container--narrow">
+      <div class="panel trail-text">
+        {{ .Content }}
+      </div>
+    </div>
+  </section>
+  {{- end }}
+
+  <!-- MAPA + ESTATÍSTICAS -->
+  <section class="section" id="map-section" aria-label="Mapa e estatísticas">
+    <div class="container container--narrow">
+      <div class="trail-grid">
+        <div class="panel map-card">
+          <div class="map-badge" id="map-title">{{ .Title }}</div>
+          <div class="map-canvas" id="map"></div>
+          <div class="pip-chart" id="pip-chart-container">
+            <h3 class="panel-title">Perfil de elevação</h3>
+            <div class="chart-wrap">
+              <canvas id="elevationChart" aria-label="Perfil de elevação do trilho" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel stats-card" aria-label="Estatísticas do trilho">
+          <h3 class="panel-title">Estatísticas</h3>
+          <div class="trail-stat"><span class="trail-stat-label">Distância total</span><strong class="trail-stat-value" id="distance">—</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Desnível positivo</span><strong class="trail-stat-value" id="elevationGain">—</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Desnível negativo</span><strong class="trail-stat-value" id="elevationLoss">—</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Duração</span><strong class="trail-stat-value" id="duration">—</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Pontos GPX</span><strong class="trail-stat-value" id="points">—</strong></div>
+          <div class="trail-status" id="status" role="status"><span class="spinner spinner--small"></span> A carregar dados...</div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  {{- if $photos }}
+  <!-- GALERIA (gerada pelo Hugo a partir das imagens do bundle) -->
+  {{- $captions := .Params.captions | default (dict) }}
+  {{- $modalConf := index hugo.Data.picture.presets "modal_srcset" }}
+  {{- $modalFmt := index ($modalConf.formats | default (slice "original")) 0 }}
+  <section class="section" id="gallery-section" aria-labelledby="gallery-title">
+    <div class="container container--narrow">
+      <div class="section-header">
+        <h2 id="gallery-title">Galeria</h2>
+        <p>Fotografias registadas ao longo do percurso.</p>
+      </div>
+      <div class="panel gallery-card">
+        <div class="gallery" id="gallery-container">
+          {{- range $i, $p := $photos }}
+          {{- /* o Hugo converte para minúsculas as chaves do front matter, por isso a procura é em minúsculas */}}
+          {{- $caption := index $captions (lower $p.Name) | default (printf "Foto %d" (add $i 1)) }}
+          {{- $modal := partial "img-set.html" (dict "img" $p "widths" $modalConf.widths "format" $modalFmt) }}
+          <button type="button" class="gallery-item" aria-label="Ampliar: {{ $caption }}"
+                  data-srcset="{{ $modal.srcset }}" data-caption="{{ $caption }}">
+            {{ partial "picture.html" (dict "img" $p "preset" "gallery_thumb" "alt" $caption) }}
+            <div class="gallery-overlay"><div class="gallery-icon" aria-hidden="true">+</div></div>
+          </button>
+          {{- end }}
+        </div>
+      </div>
+    </div>
+  </section>
+  {{- end }}
+</main>
+{{ end }}
+
+{{ define "footer" }}
+{{ partial "footer.html" . }}
+{{- if partial "bundle-photos.html" . }}
+{{ partial "lightbox.html" . }}
+{{- end }}
+{{ end }}
+
+{{ define "scripts" }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="{{ "assets/js/site.js" | relURL }}"></script>  <!-- partilhado: navegação e "voltar ao topo" -->
+  <script src="{{ "assets/js/trilho.js" | relURL }}"></script>  <!-- específico dos trilhos -->
+{{ end }}

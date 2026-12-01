@@ -1,0 +1,22 @@
+{{- /*
+  <head> comum (todas as páginas, exceto a de entrada, que tem o seu próprio).
+  Contexto: a página.
+*/ -}}
+{{- $title := .Title -}}
+{{- if eq .Kind "404" }}{{ $title = "Página não encontrada" }}{{ end -}}
+{{- $desc := .Description | default site.Params.description | plainify | replaceRE `\s+` " " | strings.TrimSpace -}}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ with $title }}{{ . }} – {{ end }}{{ site.Title }}</title>
+{{ with $desc }}<meta name="description" content="{{ . }}">{{ end }}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abel&family=Inter:wght@400;500;600;700&display=swap">
+
+<link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
+<link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ "apple-touch-icon.png" | relURL }}">
+<link rel="manifest" href="{{ "site.webmanifest" | relURL }}">
+
+<link rel="stylesheet" href="{{ "assets/css/trilhos.css" | relURL }}">

@@ -1,0 +1,50 @@
+{{- /*
+  <picture> responsivo (substitui a tag picture do jekyll_picture_tag).
+  Os presets (formatos, larguras, sizes, atributos) vêm de data/picture.yml.
+
+  Contexto: dict com
+    img      recurso de imagem processável
+    preset   nome do preset (front_slideshow, card, card_vertical, gallery_thumb)
+    alt      (opcional) texto alternativo; só usar se o preset não definir alt
+    extra    (opcional) atributos adicionais já escritos para o <img>, ex.: fetchpriority="high"
+
+  Todos os formatos do preset, exceto o último, viram <source>; o último é o <img> de recurso.
+*/ -}}
+{{- $img := .img -}}
+{{- $conf := index hugo.Data.picture.presets .preset -}}
+{{- if not $conf }}{{ errorf "picture.html: o preset %q não existe em data/picture.yml" .preset }}{{ end -}}
+{{- $attrs := $conf.attributes | default (dict) -}}
+{{- $fmts := $conf.formats | default (slice "original") -}}
+{{- $last := sub (len $fmts) 1 -}}
+
+{{- $sources := slice -}}
+{{- $imgSet := dict -}}
+{{- range $i, $f := $fmts -}}
+  {{- $set := partial "img-set.html" (dict "img" $img "widths" $conf.widths "format" $f) -}}
+  {{- if lt $i $last }}{{ $sources = $sources | append (dict "format" $f "set" $set) }}{{ else }}{{ $imgSet = $set }}{{ end -}}
+{{- end -}}
+
+{{- /* sizes: "(max-width: 768px) calc(100vw - 32px), (max-width: 1180px) 416px, 345px" */ -}}
+{{- $rows := slice -}}
+{{- range $k, $v := $conf.sizes -}}
+  {{- $px := replaceRE `\D` "" $k | int -}}
+  {{- $q := index hugo.Data.picture.media_queries $k | default (printf "max-width: %dpx" $px) -}}
+  {{- $rows = $rows | append (dict "px" $px "q" $q "v" $v) -}}
+{{- end -}}
+{{- $parts := slice -}}
+{{- range sort $rows "px" -}}
+  {{- $parts = $parts | append (printf "(%s) %s" .q .v) -}}
+{{- end -}}
+{{- $parts = $parts | append ($conf.size | default "100vw") -}}
+{{- $sizes := delimit $parts ", " -}}
+
+<picture{{ with $attrs.picture }} {{ . | safeHTMLAttr }}{{ end }}>
+  {{- range $sources }}
+  <source type="{{ cond (eq .format "original") $img.MediaType.Type (printf "image/%s" .format) }}" srcset="{{ .set.srcset }}" sizes="{{ $sizes }}">
+  {{- end }}
+  <img src="{{ $imgSet.src }}" srcset="{{ $imgSet.srcset }}" sizes="{{ $sizes }}"
+    {{- if $conf.dimension_attributes }} width="{{ $imgSet.width }}" height="{{ $imgSet.height }}"{{ end }}
+    {{- with $attrs.img }} {{ . | safeHTMLAttr }}{{ end }}
+    {{- with $.alt }} alt="{{ . }}"{{ end }}
+    {{- with $.extra }} {{ . | safeHTMLAttr }}{{ end }}>
+</picture>

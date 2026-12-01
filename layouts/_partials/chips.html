@@ -1,0 +1,16 @@
+{{- /*
+  Etiquetas de uma página a partir de um campo do front matter (lista ou texto simples).
+  Contexto: dict com "page" e "field".  Devolve: lista de textos.
+*/ -}}
+{{- $v := index .page.Params .field -}}
+{{- $out := slice -}}
+{{- if reflect.IsSlice $v -}}
+  {{- range $v -}}
+    {{- $t := . | string | strings.TrimSpace -}}
+    {{- if $t }}{{ $out = $out | append $t }}{{ end -}}
+  {{- end -}}
+{{- else if $v -}}
+  {{- $t := $v | string | strings.TrimSpace -}}
+  {{- if $t }}{{ $out = slice $t }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

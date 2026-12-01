@@ -1,0 +1,17 @@
+{
+  "distance_km": 15.15,
+  "distance_m": 15155,
+  "duration_seconds": 12232,
+  "duration_minutes": 204,
+  "duration_formatted": "3h 24m",
+  "started_at": "2018-12-30T09:30:06Z",
+  "finished_at": "2018-12-30T12:53:58Z",
+  "date": "2018-12-30",
+  "date_formatted": "30 de dezembro de 2018",
+  "elevation_min_m": 446,
+  "elevation_max_m": 921,
+  "elevation_gain_m": 1028,
+  "elevation_loss_m": 1032,
+  "point_count": 2318,
+  "segment_count": 1
+}

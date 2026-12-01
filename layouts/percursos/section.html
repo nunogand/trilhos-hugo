@@ -1,0 +1,46 @@
+{{- /*
+  Lista paginada de percursos (content/percursos/_index.md).
+  Paginação nativa do Hugo (pagination.pagerSize em hugo.yaml), URLs /percursos/page/2/.
+  O assets/js/infinite-scroll.js lê "#post-cards > .post-card" e "#load-more" — não mudar a marcação.
+*/ -}}
+{{ define "main" }}
+{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
+{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
+{{- $posts := where site.RegularPages "Section" "trilhos" -}}
+{{- $pager := .Paginate $posts.ByDate.Reverse -}}
+
+<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="hero-content">
+    <h1>{{ .Params.hero_title | default .Title }}</h1>
+    {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
+    <div class="hero-cta"><a class="button" href="#conteudo">Ver publicações</a></div>
+  </div>
+</header>
+
+<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="container">
+    <div class="section-header">
+      <h2>Últimas publicações</h2>
+      <p>Histórias, percursos e imagens recolhidos na montanha.</p>
+    </div>
+
+    <div class="post-cards" id="post-cards">
+      {{- range $pager.Pages }}
+        {{ partial "card-post.html" (dict "post" .) }}
+      {{- else }}
+        <p>Ainda não há publicações.</p>
+      {{- end }}
+    </div>
+
+    {{- if $pager.HasNext }}
+    <!-- Sem JavaScript isto é uma ligação normal para a página seguinte; com JavaScript carrega mais cartões aqui. -->
+    <nav class="load-more" id="load-more-nav" aria-label="Mais publicações" data-auto-pages="3">
+      <a class="button" id="load-more" rel="next" href="{{ $pager.Next.URL | relURL }}">Ver mais publicações</a>
+    </nav>
+    {{- end }}
+    <p class="visually-hidden" id="load-status" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<script src="{{ "assets/js/infinite-scroll.js" | relURL }}" defer></script>
+{{ end }}

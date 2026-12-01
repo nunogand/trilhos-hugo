@@ -1,0 +1,17 @@
+{
+  "distance_km": 28.15,
+  "distance_m": 28152,
+  "duration_seconds": 29500,
+  "duration_minutes": 492,
+  "duration_formatted": "8h 12m",
+  "started_at": "2018-10-28T08:43:32Z",
+  "finished_at": "2018-10-28T16:55:12Z",
+  "date": "2018-10-28",
+  "date_formatted": "28 de outubro de 2018",
+  "elevation_min_m": 392,
+  "elevation_max_m": 1365,
+  "elevation_gain_m": 1679,
+  "elevation_loss_m": 1676,
+  "point_count": 4336,
+  "segment_count": 1
+}

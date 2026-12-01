@@ -1,0 +1,9 @@
+{{- /*
+  Fotografias de um page bundle (imagens processáveis, por ordem de nome).
+  Contexto: a página do trilho.  Devolve: lista de recursos de imagem.
+*/ -}}
+{{- $out := slice -}}
+{{- range .Resources.ByType "image" -}}
+  {{- if reflect.IsImageResourceProcessable . }}{{ $out = $out | append . }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

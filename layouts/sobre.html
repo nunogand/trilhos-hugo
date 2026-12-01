@@ -1,0 +1,59 @@
+{{- /*
+  Página "Sobre" (layout: sobre no front matter de content/sobre.md). O corpo da página é o texto.
+  Imagens (todas opcionais): hero_image, portrait, section_image — nome de ficheiro de assets/front/,
+  caminho desde assets/ ou URL. Sem elas usam-se as imagens sorteadas do slideshow (1.ª, 2.ª e 3.ª).
+*/ -}}
+{{ define "main" }}
+{{- $pool := partial "front-images.html" . -}}
+
+{{- $hero := "" -}}
+{{- if .Params.hero_image }}{{ $hero = partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) }}
+{{- else if $pool }}{{ $hero = partial "image-url.html" (dict "src" (index $pool 0) "width" 1920) }}{{ end -}}
+
+{{- $portrait := "" -}}
+{{- if .Params.portrait }}{{ $portrait = partial "image-url.html" (dict "src" .Params.portrait "width" 900) }}
+{{- else if gt (len $pool) 1 }}{{ $portrait = partial "image-url.html" (dict "src" (index $pool 1) "width" 900) }}
+{{- else if $pool }}{{ $portrait = partial "image-url.html" (dict "src" (index $pool 0) "width" 900) }}{{ end -}}
+
+{{- $section := "" -}}
+{{- if .Params.section_image }}{{ $section = partial "image-url.html" (dict "src" .Params.section_image "width" 1600) }}
+{{- else if gt (len $pool) 2 }}{{ $section = partial "image-url.html" (dict "src" (index $pool 2) "width" 1600) }}
+{{- else if $pool }}{{ $section = partial "image-url.html" (dict "src" (index $pool 0) "width" 1600) }}{{ end -}}
+
+<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" (replace . "'" "%27") | safeCSS }}"{{ end }}>
+  <div class="hero-content">
+    <h1>{{ .Params.hero_title | default .Title }}</h1>
+    {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
+    <div class="hero-cta"><a class="button" href="#conteudo">Conhecer o projeto</a></div>
+  </div>
+</header>
+
+<main id="conteudo" class="section section--photo"{{ with $section }} style="{{ printf "--section-image:url('%s')" (replace . "'" "%27") | safeCSS }}"{{ end }}>
+  <div class="container container--narrow">
+
+    <div class="about-grid">
+      {{- with $portrait }}
+      <figure class="panel about-photo">
+        <img src="{{ . }}" alt="{{ $.Params.portrait_alt }}" loading="lazy" decoding="async">
+      </figure>
+      {{- end }}
+
+      <div class="panel about-text">
+        {{ .Content }}
+      </div>
+    </div>
+
+    {{- with .Params.quote }}
+    <figure class="panel about-quote">
+      <blockquote>
+        <p{{ with $.Params.quote_lang }} lang="{{ . }}"{{ end }}>{{ . }}</p>
+      </blockquote>
+      {{- with $.Params.quote_author }}
+      <figcaption>{{ . }}</figcaption>
+      {{- end }}
+    </figure>
+    {{- end }}
+
+  </div>
+</main>
+{{ end }}

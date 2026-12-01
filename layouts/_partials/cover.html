@@ -1,0 +1,27 @@
+{{- /*
+  Capa de um trilho (cartões e hero). Contexto: a página do trilho.
+  Precedência:
+    1. front matter  cover: ficheiro.jpg   (nome de ficheiro do bundle, URL ou caminho desde a raiz)
+    2. escolha estável entre as fotografias do bundle (hash do slug).
+       Muda se params.trilhos.random_seed for alterado ou se as fotografias mudarem.
+  Devolve: dict com "img" (recurso de imagem, ou "") e "url" (texto, ou "").
+*/ -}}
+{{- $photos := partial "bundle-photos.html" . -}}
+{{- $explicit := .Params.cover | default "" | string | strings.TrimSpace -}}
+{{- $res := "" -}}
+{{- $url := "" -}}
+{{- if $explicit -}}
+  {{- if or (strings.Contains $explicit "://") (strings.HasPrefix $explicit "/") -}}
+    {{- $url = $explicit -}}
+  {{- else -}}
+    {{- with $.Resources.GetMatch $explicit -}}
+      {{- $res = . -}}
+    {{- else -}}
+      {{- warnf "A capa %q não existe em %s" $explicit $.File.Dir -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if $photos -}}
+  {{- $seed := printf "%v|%s" (site.Params.trilhos.random_seed | default "") $.File.ContentBaseName -}}
+  {{- $res = index $photos (mod (hash.FNV32a $seed) (len $photos)) -}}
+{{- end -}}
+{{- return (dict "img" $res "url" $url) -}}

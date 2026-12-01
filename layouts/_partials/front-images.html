@@ -1,0 +1,46 @@
+{{- /*
+  Imagens do slideshow da página de entrada (e da página "Sobre"). Contexto: a página.
+  Precedência:
+    1. front matter da página:   slideshow: [DSC_1547.JPG, DSC_1868.jpg]
+    2. hugo.yaml:                params.trilhos.front.images
+    3. sorteio de params.trilhos.front.count imagens de assets/<params.trilhos.front.folder>/
+  Uma entrada sem "/" é um nome de ficheiro dentro da pasta; com "/" é um caminho desde assets/.
+  Sorteio: aleatório em cada build; com params.trilhos.random_seed preenchido é reproduzível.
+  Devolve: lista de recursos de imagem.
+*/ -}}
+{{- $conf := site.Params.trilhos.front | default (dict) -}}
+{{- $folder := replaceRE `^/+|/+$` "" ($conf.folder | default "front") -}}
+{{- $fixed := .Params.slideshow | default $conf.images -}}
+{{- $imgs := slice -}}
+{{- if $fixed -}}
+  {{- range $fixed -}}
+    {{- $n := . | string | strings.TrimSpace -}}
+    {{- $path := cond (strings.Contains $n "/") (replaceRE `^/+|/+$` "" $n) (printf "%s/%s" $folder $n) -}}
+    {{- with resources.Get $path -}}
+      {{- if reflect.IsImageResourceProcessable . }}{{ $imgs = $imgs | append . }}{{ end -}}
+    {{- else -}}
+      {{- warnf "slideshow: %q não existe em assets/" $path -}}
+    {{- end -}}
+  {{- end -}}
+{{- else -}}
+  {{- $count := 4 -}}
+  {{- if isset $conf "count" }}{{ $count = int $conf.count }}{{ end -}}
+  {{- $all := slice -}}
+  {{- range resources.Match (printf "%s/*" $folder) -}}
+    {{- if reflect.IsImageResourceProcessable . }}{{ $all = $all | append . }}{{ end -}}
+  {{- end -}}
+  {{- if lt (len $all) $count -}}
+    {{- warnf "assets/%s/ tem %d imagem(ns); o slideshow pede %d." $folder (len $all) $count -}}
+  {{- end -}}
+  {{- $seed := site.Params.trilhos.random_seed | default "" | string -}}
+  {{- if $seed -}}
+    {{- $keyed := slice -}}
+    {{- range $all }}{{ $keyed = $keyed | append (dict "k" (hash.FNV32a (printf "%s|%s" $seed .Name)) "r" .) }}{{ end -}}
+    {{- $all = slice -}}
+    {{- range sort $keyed "k" }}{{ $all = $all | append .r }}{{ end -}}
+  {{- else -}}
+    {{- $all = shuffle $all -}}
+  {{- end -}}
+  {{- if gt $count 0 }}{{ $imgs = first $count $all }}{{ end -}}
+{{- end -}}
+{{- return $imgs -}}

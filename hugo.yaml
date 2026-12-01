@@ -1,0 +1,57 @@
+# Trilhos – configuração do Hugo (equivalente ao antigo _config.yml do Jekyll)
+
+baseURL: "https://example.com/"   # TODO: domínio final (mantém a barra no fim)
+title: Trilhos
+locale: pt-PT                    # (languageCode foi descontinuado na v0.158)
+defaultContentLanguage: pt
+timeZone: Europe/Lisbon
+enableRobotsTXT: true
+
+# O arquivo vive em /tags/ (página própria). Desligar as taxonomias evita que o Hugo
+# crie /tags/ e /categories/ por cima dela. As etiquetas ("places") são lidas em template.
+disableKinds:
+  - taxonomy
+  - term
+
+# Paginação nativa (substitui o jekyll-paginate-v2). URLs: /percursos/page/2/
+pagination:
+  pagerSize: 6
+  path: page
+
+# Markdown: permite HTML dentro do conteúdo (como o kramdown fazia)
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+
+# Imagens: qualidade por omissão do processamento nativo (substitui o jekyll_picture_tag)
+imaging:
+  quality: 80
+  resampleFilter: Lanczos
+
+params:
+  name: "Trilhos: um diário fotográfico"
+  description: "Um diário fotográfico de trilhos e percursos pedestres."   # TODO: confirmar texto
+  author: "Nuno Rodrigues"
+  author_url: "https://nunogand.com"
+  email: ""                       # TODO (era um placeholder no Jekyll)
+  twitter: "@nunogand"
+  instagram: "https://instagram.com/nunogand"
+  github_username: ""             # (comentado no Jekyll)
+  facebook: ""
+  og_image: ""                    # TODO: o ficheiro /images/default-og-image.jpg não existia
+  twitter_image: ""
+  preload_fonts:
+    - "/assets/fonts/abel-v18-latin-regular.woff2"
+
+  # Antigo bloco "trilhos:" do _config.yml. Já não existem photos_root nem covers:
+  # as fotografias vivem dentro de cada page bundle e a capa é o campo "cover" do front matter.
+  trilhos:
+    random_seed: ""              # vazio: capa estável por percurso e slideshow sorteado em cada build.
+                                  # Preenchido (qualquer texto): sorteios reproduzíveis; mudar o valor "baralha" de novo.
+    front:
+      folder: front               # assets/front/ (pasta do Hugo, não static/)
+      count: 4
+      slide_seconds: 8
+      fade_seconds: 1
+      images: []                  # lista fixa → desativa o sorteio

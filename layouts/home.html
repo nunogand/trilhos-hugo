@@ -1,0 +1,67 @@
+{{- /* Página de entrada: slideshow Ken Burns de ecrã inteiro + menu lateral. */ -}}
+
+{{ define "head" }}
+{{- $imgs := partial "front-images.html" . -}}
+{{- .Store.Set "frontImages" $imgs -}}
+{{- $n := len $imgs -}}
+{{- $conf := site.Params.trilhos.front | default (dict) -}}
+{{- $slide := float ($conf.slide_seconds | default 8) -}}
+{{- $fade := float ($conf.fade_seconds | default 1) -}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>{{ .Title | default site.Title }}</title>
+{{ with .Description | default site.Params.description }}<meta name="description" content="{{ . | plainify | replaceRE `\s+` " " | strings.TrimSpace }}">{{ end }}
+
+<link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
+<link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ "apple-touch-icon.png" | relURL }}">
+<link rel="manifest" href="{{ "site.webmanifest" | relURL }}">
+
+{{ range site.Params.preload_fonts }}<link rel="preload" href="{{ . | relURL }}" as="font" type="font/woff2" crossorigin>
+{{ end }}
+<link rel="stylesheet" href="{{ "assets/css/entrada.css" | relURL }}">
+
+{{- /*
+  Temporização do slideshow calculada para o nº real de imagens (as percentagens dos
+  keyframes dependem dele). Vem DEPOIS de entrada.css para redefinir as animações.
+  Esta página é uma folha de rosto de um só ecrã, por isso o CSS bloqueante é pequeno e
+  evita o "flash" sem estilos que o carregamento assíncrono causava.
+*/}}
+<style>
+    :root { --slide-time: {{ $slide }}s; --fade-time: {{ $fade }}s; }
+    {{- if gt $n 1 }}
+    {{- $cycle := mul $slide (float $n) }}
+    {{- $pFade := div (mul $fade 100.0) $cycle }}
+    {{- $pFade2 := add $pFade 0.001 }}
+    {{- $pEnd := div (mul (add $slide $fade) 100.0) $cycle }}
+    {{- $pEnd2 := add $pEnd 0.001 }}
+    @keyframes kenburns-fade {
+        0%             { opacity: 0; z-index: 3; }
+        {{ printf "%.4f" $pFade }}%  { opacity: 1; z-index: 3; }
+        {{ printf "%.4f" $pFade2 }}% { opacity: 1; z-index: 2; }
+        {{ printf "%.4f" $pEnd }}%   { opacity: 1; z-index: 2; }
+        {{ printf "%.4f" $pEnd2 }}%  { opacity: 0; z-index: 1; }
+        100%           { opacity: 0; z-index: 1; }
+    }
+    @keyframes kenburns-move {
+        0%             { transform: translate3d(var(--kb-x0), var(--kb-y0), 0) scale(var(--kb-s0)); }
+        {{ printf "%.4f" $pEnd }}%, 100% { transform: translate3d(var(--kb-x1), var(--kb-y1), 0) scale(var(--kb-s1)); }
+    }
+    {{- end }}
+</style>
+{{ end }}
+
+{{ define "header" }}
+    {{ partial "nav-index.html" . }}
+{{ end }}
+
+{{ define "main" }}
+    <main>
+        <h1 class="visually-hidden">{{ site.Params.name | default site.Title }}</h1>
+        {{ partial "front-slideshow.html" (.Store.Get "frontImages") }}
+    </main>
+{{ end }}
+
+{{ define "footer" }}{{ end }}
+{{ define "scripts" }}{{ end }}

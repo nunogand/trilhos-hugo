@@ -1,0 +1,11 @@
+{{- /*
+  Estatísticas do GPX de um trilho, geradas antes do build por scripts/gpx_stats.py
+  (fase 4) em data/gpx/<slug>.json.  Contexto: a página do trilho.
+  Devolve: o mapa de estatísticas, ou "" se ainda não existir.
+  Chaves: distance_km, elevation_max_m, duration_formatted, date, date_formatted, ...
+*/ -}}
+{{- $out := "" -}}
+{{- with hugo.Data.gpx -}}
+  {{- $out = index . $.File.ContentBaseName -}}
+{{- end -}}
+{{- return ($out | default "") -}}

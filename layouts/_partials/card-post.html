@@ -1,0 +1,63 @@
+{{- /*
+  Cartão de um trilho (página inicial de percursos / arquivo).
+  Contexto: dict com
+    post        a página do trilho
+    variant     (opcional) "vertical" → cartão vertical da grelha do arquivo
+    chips       (opcional) campo do front matter apresentado como etiquetas (por omissão: places)
+    filterable  (opcional) true → acrescenta data-tags="slug1 slug2" (usado por assets/js/filter.js)
+*/ -}}
+{{- $p := .post -}}
+{{- $variant := .variant | default "" -}}
+{{- $field := .chips | default "places" -}}
+{{- $cover := partial "cover.html" $p -}}
+{{- $stats := partial "gpx-stats.html" $p -}}
+{{- $id := printf "card-%s" $p.File.ContentBaseName -}}
+
+{{- /* data: a do GPX (dia do percurso) se existir; senão a do post */ -}}
+{{- $date := $p.Date -}}
+{{- with $stats }}{{ with .date }}{{ $date = time.AsTime . }}{{ end }}{{ end -}}
+
+{{- /* resumo: descrição ou excerto, até 30 palavras */ -}}
+{{- $summary := $p.Description | default $p.Summary | plainify | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- $words := findRE `\S+` $summary -}}
+{{- if gt (len $words) 30 }}{{ $summary = printf "%s…" (delimit (first 30 $words) " ") }}{{ end -}}
+
+{{- /* etiquetas; slugs para data-tags (o mesmo urlize é usado nos botões do arquivo) */ -}}
+{{- $chips := partial "chips.html" (dict "page" $p "field" $field) -}}
+{{- $slugs := slice -}}
+{{- range $chips }}{{ $slugs = $slugs | append (. | urlize) }}{{ end -}}
+
+<article class="post-card{{ if eq $variant "vertical" }} post-card--vertical{{ end }}" aria-labelledby="{{ $id }}"{{ if .filterable }} data-tags="{{ delimit $slugs " " }}"{{ end }}>
+  <div class="card-content">
+    <div class="card-image">
+      {{- with $cover.img }}
+      {{ partial "picture.html" (dict "img" . "preset" (cond (eq $variant "vertical") "card_vertical" "card")) }}
+      {{- else with $cover.url }}
+      <img src="{{ . }}" alt="" width="600" height="400" loading="lazy" decoding="async">
+      {{- end }}
+      {{- if not $date.IsZero }}
+      <time class="date-badge" datetime="{{ $date.Format "2006-01-02T15:04:05Z07:00" }}">{{ $date.Format "02/01/2006" }}</time>
+      {{- end }}
+    </div>
+    <div class="card-text">
+      <h3 id="{{ $id }}"><a class="card-link" href="{{ $p.RelPermalink }}">{{ $p.Title }}</a></h3>
+      {{- with $summary }}
+      <p>{{ . }}</p>
+      {{- end }}
+      {{- if $chips }}
+      <div class="tags">
+        {{- range $chips }}
+        <span class="tag">{{ . }}</span>
+        {{- end }}
+      </div>
+      {{- end }}
+      {{- with $stats }}
+      <div class="card-stats">
+        <span class="stat-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span class="visually-hidden">Distância: </span>{{ replace (printf "%v" .distance_km) "." "," }} km</span>
+        <span class="stat-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><span class="visually-hidden">Altitude máxima: </span>{{ .elevation_max_m }} m</span>
+        <span class="stat-item"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span class="visually-hidden">Duração: </span>{{ .duration_formatted }}</span>
+      </div>
+      {{- end }}
+    </div>
+  </div>
+</article>

@@ -1,0 +1,69 @@
+{{- /*
+  Arquivo com filtros combináveis (lógica E: um percurso tem de ter TODAS as etiquetas selecionadas).
+  - Lista TODOS os trilhos (sem paginação), porque o filtro corre no browser (assets/js/filter.js).
+  - As etiquetas vêm do campo indicado em "filter_field" (por omissão, "places").
+  - Cada cartão leva data-tags="slug1 slug2" (ver _partials/card-post.html); os botões usam o mesmo urlize.
+*/ -}}
+{{ define "main" }}
+{{- $facet := .Params.filter_field | default "places" -}}
+{{- $posts := (where site.RegularPages "Section" "trilhos").ByDate.Reverse -}}
+{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
+{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
+
+{{- $labels := slice -}}
+{{- range $posts -}}
+  {{- range partial "chips.html" (dict "page" . "field" $facet) }}{{ $labels = $labels | append . }}{{ end -}}
+{{- end -}}
+{{- $labels = $labels | uniq | sort -}}
+
+<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="hero-content">
+    <h1>{{ .Params.hero_title | default .Title }}</h1>
+    {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
+    <div class="hero-cta"><a class="button" href="#conteudo">Explorar arquivo</a></div>
+  </div>
+</header>
+
+<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="container">
+    <div class="section-header">
+      <h2>Percursos disponíveis</h2>
+      <p>Os filtros são combináveis. Ao selecionar várias etiquetas, são apresentados apenas os percursos que incluem todas elas.</p>
+    </div>
+
+    <div class="archive-layout">
+      <aside class="filter-panel" aria-labelledby="filter-title">
+        <div class="filter-heading">
+          <h2 id="filter-title">Filtrar</h2>
+          <button class="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-body">Mostrar</button>
+        </div>
+        <div class="filter-body" id="filter-body">
+          <ul class="filter-list">
+            {{- range $labels }}
+              {{- $name := . }}
+              {{- $total := 0 }}
+              {{- range $posts }}
+                {{- if in (partial "chips.html" (dict "page" . "field" $facet)) $name }}{{ $total = add $total 1 }}{{ end }}
+              {{- end }}
+            <li><button type="button" class="filter-button" data-filter="{{ $name | urlize }}" aria-pressed="false"><span>{{ $name }}</span><span class="filter-count">{{ $total }}</span></button></li>
+            {{- end }}
+          </ul>
+          <button type="button" class="clear-filters" hidden>Limpar filtros</button>
+        </div>
+      </aside>
+
+      <section aria-label="Resultados">
+        <p class="results-summary" aria-live="polite">{{ len $posts }} percurso{{ if ne (len $posts) 1 }}s{{ end }}</p>
+        <div class="post-cards archive-grid" id="archive-grid">
+          {{- range $posts }}
+            {{ partial "card-post.html" (dict "post" . "variant" "vertical" "chips" $facet "filterable" true) }}
+          {{- end }}
+        </div>
+        <p class="no-results" hidden>Não foram encontrados percursos com todas as etiquetas selecionadas.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="{{ "assets/js/filter.js" | relURL }}" defer></script>
+{{ end }}

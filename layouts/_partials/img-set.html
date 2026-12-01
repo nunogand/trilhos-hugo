@@ -1,0 +1,26 @@
+{{- /*
+  Gera as várias larguras de uma imagem num formato e devolve o srcset.
+  Contexto: dict com
+    img     recurso de imagem processável
+    widths  lista de larguras pedidas (nunca se aumenta a imagem: só as ≤ largura original)
+    format  "webp", "avif", "png", ... ou "original" (mantém o formato da fonte)
+  Devolve: dict com srcset, src (versão intermédia), width e height (da versão "src").
+*/ -}}
+{{- $img := .img -}}
+{{- $fmt := .format -}}
+{{- $ws := slice -}}
+{{- range .widths -}}
+  {{- if le . $img.Width }}{{ $ws = $ws | append . }}{{ end -}}
+{{- end -}}
+{{- if not $ws }}{{ $ws = slice $img.Width }}{{ end -}}
+{{- $mid := div (len $ws) 2 -}}
+{{- $parts := slice -}}
+{{- $srcR := $img -}}
+{{- range $i, $w := $ws -}}
+  {{- $spec := printf "%dx" $w -}}
+  {{- if ne $fmt "original" }}{{ $spec = printf "%s %s" $spec $fmt }}{{ end -}}
+  {{- $r := $img.Resize $spec -}}
+  {{- $parts = $parts | append (printf "%s %dw" $r.RelPermalink $r.Width) -}}
+  {{- if eq $i $mid }}{{ $srcR = $r }}{{ end -}}
+{{- end -}}
+{{- return (dict "srcset" (delimit $parts ", ") "src" $srcR.RelPermalink "width" $srcR.Width "height" $srcR.Height) -}}

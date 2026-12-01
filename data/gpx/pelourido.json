@@ -1,0 +1,17 @@
+{
+  "distance_km": 21.75,
+  "distance_m": 21747,
+  "duration_seconds": 19153,
+  "duration_minutes": 319,
+  "duration_formatted": "5h 19m",
+  "started_at": "2020-06-21T08:13:35Z",
+  "finished_at": "2020-06-21T13:32:48Z",
+  "date": "2020-06-21",
+  "date_formatted": "21 de junho de 2020",
+  "elevation_min_m": 12,
+  "elevation_max_m": 468,
+  "elevation_gain_m": 1117,
+  "elevation_loss_m": 1118,
+  "point_count": 3419,
+  "segment_count": 1
+}
