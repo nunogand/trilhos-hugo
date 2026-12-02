@@ -1,10 +1,5 @@
 # Presets do Jekyll Picture Tag (https://rbuchberger.github.io/jekyll_picture_tag/)
 #
-# Cada preset gera várias larguras (widths) e formatos de cada imagem-fonte, e o atributo
-# "sizes" diz ao browser que largura a imagem vai ter no ecrã, para ele escolher a mais
-# pequena que chegue. Os valores de "sizes" foram medidos com o CSS de trilhos.css
-# (se mudares colunas ou breakpoints, volta a medir).
-#
 # Ordem das media queries em "sizes": da mais restritiva para a menos restritiva.
 
 media_queries:
@@ -21,9 +16,9 @@ presets:
   # ---------------------------------------------------------------------------
   front_slideshow:
     formats:
-#      - avif          # mais pequeno, mas exige suporte no ambiente de build (libvips)
+      - avif          # mais pequeno, mas exige suporte no ambiente de build (libvips)
       - webp
-#      - original
+      - original
     widths: [960, 1280, 1920, 2560]
     size: "100vw"
     dimension_attributes: true
@@ -38,7 +33,7 @@ presets:
   #   >1180 px → duas colunas                            (≈ 341 px)
   # ---------------------------------------------------------------------------
   card:
-    formats: [webp, original]
+    formats: [webp, avif, original]
     widths: [360, 480, 720, 960, 1280, 1500]
     sizes:
       w768: 'calc(100vw - 32px)'
@@ -54,7 +49,7 @@ presets:
   #   ≤1180 → 2 colunas, com painel lateral de 250 px
   #   >1180 → 3 colunas (≈ 357 px)
   card_vertical:
-    formats: [webp, original]
+    formats: [webp, avif, original]
     widths: [360, 480, 720, 960, 1280, 1500]
     sizes:
       w768: 'calc(100vw - 32px)'
@@ -70,7 +65,7 @@ presets:
   #   ≤640 → 1 coluna · ≤960 → 2 colunas · >960 → 3 colunas (máx. ≈ 364 px)
   # ---------------------------------------------------------------------------
   gallery_thumb:
-    formats: [webp, original]
+    formats: [webp, avif, original]
     widths: [320, 480, 640, 800, 1100]
     sizes:
       w640: 'calc(100vw - 80px)'
@@ -87,6 +82,6 @@ presets:
   # ---------------------------------------------------------------------------
   modal_srcset:
     markup: naked_srcset
-    formats: [webp, original]
+    formats: [webp, avif, original]
     widths: [800, 1280, 1920, 2560]
     nomarkdown: false
