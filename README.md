@@ -20,11 +20,12 @@ O site foi migrado de **Jekyll** para **Hugo**. Este documento explica como se t
 ## 1. Requisitos e comandos
 
 - **Hugo 0.170 ou superior** (testado com a documentação da 0.170.1). Desde a 0.170 existe um único binário: já não há edição "extended", e este projeto não precisa dela.
-- **Python 3** para os scripts de apoio em `scripts/`.
+- **Python 3.8+** para o script de estatísticas dos GPX (`gpx_stats.py`, só usa a biblioteca padrão).
 
 ```bash
-hugo server            # desenvolvimento, com recarregamento (http://localhost:1313)
-hugo build --minify    # produção → public/
+python gpx_stats.py          # 1.º: gera data/gpx/*.json (estatísticas dos GPX) — ver §4, fase 4
+hugo server                  # desenvolvimento, com recarregamento (http://localhost:1313)
+hugo build --minify          # produção → public/
 hugo build --logLevel info   # mostra avisos de funcionalidades descontinuadas
 ```
 
@@ -49,7 +50,7 @@ content/
       IMG_0001.jpg ...     fotografias
 data/
   picture.yml              presets de imagem (larguras, formatos, sizes)
-  gpx/<slug>.json          estatísticas dos GPX (gerado por script — ver §8)
+  gpx/<slug>.json          estatísticas dos GPX (GERADO por gpx_stats.py; versionar no git)
 layouts/
   baseof.html              estrutura comum (blocos: head, header, main, footer, scripts)
   home.html                página de entrada
@@ -59,8 +60,7 @@ layouts/
   arquivo/section.html     arquivo com filtros
   trilhos/page.html        página de um trilho
   _partials/               cabeçalho, navegação, cartões, imagens, ...
-scripts/
-  migrar_fotos.py          move as fotos/GPX de fotos/ para os bundles
+gpx_stats.py               estatísticas dos GPX → data/gpx/<slug>.json
 static/                    copiado tal como está: assets/{css,js,fonts,...}, favicons, manifest
 ```
 
@@ -70,7 +70,7 @@ static/                    copiado tal como está: assets/{css,js,fonts,...}, fa
 hugo new content trilhos/nome-do-trilho/index.md
 ```
 
-Depois, **na mesma pasta** `content/trilhos/nome-do-trilho/`, colocar o ficheiro `.gpx` e as fotografias. Editar o `index.md`:
+Depois, **na mesma pasta** `content/trilhos/nome-do-trilho/`, colocar o ficheiro `.gpx` (só um: se houver vários, usa-se o primeiro por ordem alfabética) e as fotografias. Editar o `index.md`:
 
 ```yaml
 ---
@@ -129,7 +129,6 @@ Em `hugo.yaml`:
 | `/about.html` | `/sobre/` |
 
 - O texto da página "Sobre", que estava dentro do `about.html`, passou a ser o corpo de `content/sobre.md`.
-- `scripts/migrar_fotos.py` move as fotografias e os GPX para os bundles (simula por omissão; `--apply` executa, `--copy` copia). Ignora diferenças de maiúsculas nos nomes das pastas, o que resolve o caso `pelourido`/`Pelourido`, que falhava em Linux.
 
 ### Fase 3 — Templates (Liquid → Go templates)
 
@@ -170,8 +169,46 @@ A `compress.html` (minificação em Liquid) foi substituída por `hugo build --m
 |---|---|
 | `jekyll_picture_tag` | `_partials/picture.html` + `img-set.html`: processamento de imagem nativo do Hugo. Lê os mesmos presets de `data/picture.yml`, gera WebP e o formato original e produz `srcset`/`sizes`. Nunca amplia uma imagem. |
 | `random_media.rb` (capas, galeria, slideshow) | Galeria: as imagens do bundle (`bundle-photos.html`). Capa: `cover.html`. Slideshow: `front-images.html`. |
-| `gpx_stats.rb` (estatísticas nos cartões) | `_partials/gpx-stats.html` lê `data/gpx/<slug>.json`; o ficheiro é gerado por script (**por fazer**, ver §8). |
+| `gpx_stats.rb` (estatísticas nos cartões) | `gpx_stats.py` gera `data/gpx/<slug>.json`; `_partials/gpx-stats.html` lê-o (ver fase 4). |
 | `jekyll-paginate-v2` | Paginação nativa do Hugo. |
+
+### Fase 4 — Estatísticas dos GPX
+
+O Hugo não tem plugins nem geradores, e os templates não podem executar programas externos, por isso o cálculo que o plugin fazia durante o build passou para um passo **antes** do build:
+
+```
+content/trilhos/<slug>/*.gpx  →  gpx_stats.py  →  data/gpx/<slug>.json  →  hugo.Data.gpx  →  cartões
+```
+
+As chaves do JSON: `distance_km`, `distance_m`, `duration_seconds`, `duration_minutes`, `duration_formatted`, `started_at`, `finished_at`, `date`, `date_formatted`, `elevation_min_m`, `elevation_max_m`, `elevation_gain_m`, `elevation_loss_m`, `point_count`, `segment_count`. As chaves sem valor (GPX sem altitudes ou sem tempos) são omitidas.
+
+Regras de cálculo:
+- 1.º GPX por ordem alfabética; namespaces ignorados (GPX 1.0 e 1.1).
+- Segmentos: `<trkseg>`; senão `<rte>`; senão todos os `<trkpt>`; senão todos os `<rtept>`.
+- Distância por haversine (raio 6 371 000 m), só entre pontos do mesmo segmento.
+- Desníveis: soma simples das subidas e descidas entre pontos consecutivos, sem suavização.
+- Duração: último instante menos o primeiro; a data é a do primeiro instante, no fuso que o GPX indicar (sem fuso = UTC).
+- Arredondamento "meio para longe de zero" (90,5 min → 91 min).
+
+```bash
+python gpx_stats.py          # gera/atualiza (só reescreve o que mudou)
+python gpx_stats.py --check  # não escreve; falha (exit 1) se estiver desatualizado — útil em CI
+python gpx_stats.py --watch  # vigia os GPX; usar numa 2.ª janela com "hugo server"
+```
+
+Um GPX inválido não impede os restantes trilhos, mas o script termina com código 1. **Versiona `data/gpx/*.json` no git:** é um ficheiro derivado, pequeno e determinístico, e assim a build de produção corre só com o Hugo.
+
+### Fase 5 — Limpeza
+
+Removido por não ser referenciado por nenhum template, CSS, JS ou conteúdo:
+
+- CSS: `static/assets/css/404.css` (apontava para uma imagem externa) e `about.css`.
+- JS: `static/assets/js/percurso.js`, `trail-gallery.js` e `trail-map.js`.
+- Imagens: `static/assets/hero/` (7 ficheiros) e `static/assets/imgs/` (9 ficheiros), ≈ 8 MB.
+- `scripts/migrar_fotos.py`: ferramenta de uma só utilização, já executada.
+- Parâmetros de `hugo.yaml` que nenhum template lê (`email`, `twitter`, `og_image`, `twitter_image`) e chaves de `data/picture.yml` que só faziam sentido noutra ferramenta (`markup`, `nomarkdown`).
+
+Os comentários que descreviam a origem do projeto foram reescritos; este README é o único sítio que conta essa história.
 
 ## 5. Diferenças de comportamento em relação ao Jekyll
 
@@ -183,6 +220,8 @@ A `compress.html` (minificação em Liquid) foi substituída por `hugo build --m
 - **Página 404:** texto traduzido para português (estava em inglês).
 - **Etiquetas ordenadas** com `sort` do Hugo (distingue maiúsculas de minúsculas, ao contrário do `sort_natural` do Liquid). Se algum dia houver etiquetas em minúsculas e maiúsculas misturadas, a ordem pode surpreender.
 - **`<html lang>`** é `pt-PT` em todas as páginas (antes variava entre `pt` e `pt-PT`).
+- **Orientação EXIF:** todas as imagens processadas passam por `images.AutoOrient` antes de serem redimensionadas (miniaturas, lightbox, hero e imagens de fundo), para que fotografias tiradas na vertical não apareçam rodadas.
+- **Formatos de imagem:** `avif → webp → original`. A ordem importa: o browser escolhe o primeiro `<source>` que suporta, por isso o AVIF tem de vir antes do WebP. A lightbox usa só o 1.º formato do seu preset (webp).
 
 ## 6. Contratos entre HTML e JavaScript
 
@@ -198,7 +237,9 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 
 ## 7. Resolução de problemas
 
-- **Erro de template ao arrancar:** os templates foram escritos com a documentação da v0.170 mas ainda não foram compilados. A mensagem do Hugo indica o ficheiro e a linha; os candidatos mais prováveis são `picture.html`, `img-set.html` e `card-post.html`.
+- **Erro de template:** a mensagem do Hugo indica o ficheiro e a linha. Se a versão do Hugo for muito mais recente do que a documentada aqui, procura primeiro funções descontinuadas com `hugo build --logLevel info`.
+- **Os cartões não mostram distância/duração:** falta `data/gpx/<slug>.json`; corre `python gpx_stats.py` e lê os avisos (GPX em falta ou inválido).
+- **Fotografia rodada:** confirma que o ficheiro tem a etiqueta EXIF de orientação e que a imagem passa por `images.AutoOrient` (ver §5).
 - **"preset ... não existe":** o nome passado a `picture.html` tem de existir em `data/picture.yml`.
 - **O trilho aparece sem mapa:** não há `.gpx` na pasta do bundle, ou a extensão não é `.gpx`.
 - **Uma fotografia não aparece:** confirma que está na pasta do bundle e que é uma imagem processável (JPG, PNG, GIF, WebP, TIFF, BMP). SVG não é processado.
@@ -209,10 +250,10 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 ## 8. Estado e tarefas pendentes
 
 - [x] **Fase 1** — Esqueleto e configuração
-- [x] **Fase 2** — Conteúdo (bundles, aliases, script de migração das fotos)
+- [x] **Fase 2** — Conteúdo (bundles e aliases)
 - [x] **Fase 3** — Templates e partials
-- [ ] **Fase 4** — `scripts/gpx_stats.py`: gerar `data/gpx/<slug>.json` com `distance_km`, `elevation_max_m`, `duration_formatted`, `date`. Até existir, os cartões não mostram estatísticas (a página do trilho calcula-as no browser e não é afetada).
-- [ ] **Fase 5** — Limpeza dos restos do Jekyll: `Gemfile*`, `_plugins/`, `_layouts/`, `_includes/`, `_posts/`, `_data/`, `index_1.html`, `liquid_examples.html`, `code_optimize.md`, `posts.json`, CSS/JS não usados (`404.css`, `trail-map.js`, `trail-gallery.js`, `percurso.js`) e imagens sem referências em `assets/imgs` e `assets/hero`.
+- [x] **Fase 4** — `gpx_stats.py` (estatísticas dos GPX)
+- [x] **Fase 5** — Limpeza de ficheiros e comentários não utilizados
 - [ ] **Fase 6** — Deploy (workflow de CI com a versão do Hugo fixa e o passo do GPX) e domínio.
 
-Antes de publicar, rever também os `TODO` de `hugo.yaml`: `baseURL`, `description`, `email` e `og_image`.
+Antes de publicar, rever os `TODO` de `hugo.yaml`: `baseURL` e `description`.

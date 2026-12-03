@@ -371,7 +371,7 @@ body.menu-open .navbar--overlay .mobile-toggle span { background: var(--ink); }
 .pip-chart .panel-title { margin-bottom: 8px; font-size: 1.2rem; }
 .chart-wrap { position: relative; width: 100%; height: 120px; }
 
-/* Texto do post (conteúdo markdown do Jekyll) */
+/* Texto do post (conteúdo markdown) */
 .trail-text { padding: 28px; }
 .trail-text > :first-child { margin-top: 0; }
 .trail-text > :last-child { margin-bottom: 0; }
@@ -457,7 +457,7 @@ body.menu-open .navbar--overlay .mobile-toggle span { background: var(--ink); }
 
 
 /* 13. LEAFLET (ajustes)
-   Requer leaflet.css no <head> (ver _layouts/trilho.html). Os seletores abaixo têm
+   Requer leaflet.css no <head> (ver layouts/trilhos/page.html). Os seletores abaixo têm
    especificidade suficiente para funcionar qualquer que seja a ordem de carregamento.
    ========================================================================== */
 .map-canvas.leaflet-container .leaflet-control-layers { overflow: hidden; border: 0; border-radius: 12px; box-shadow: var(--shadow-sm); }

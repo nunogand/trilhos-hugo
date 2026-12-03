@@ -254,7 +254,7 @@ img {
 /* =========================================================
    KEYFRAMES (valores por omissão: 4 imagens, 8 s, fade 1 s)
 
-   As percentagens dependem do nº de imagens, por isso o index.html
+   As percentagens dependem do nº de imagens, por isso layouts/home.html
    volta a declarar estas duas animações num <style> no <head>, já
    calculadas para o nº real de imagens. Estas servem de recurso.
 

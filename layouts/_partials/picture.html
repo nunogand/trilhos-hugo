@@ -1,5 +1,5 @@
 {{- /*
-  <picture> responsivo (substitui a tag picture do jekyll_picture_tag).
+  <picture> responsivo.
   Os presets (formatos, larguras, sizes, atributos) vêm de data/picture.yml.
 
   Contexto: dict com
@@ -10,6 +10,7 @@
 
   Todos os formatos do preset, exceto o último, viram <source>; o último é o <img> de recurso.
 */ -}}
+{{- /* EXIF: endireita a imagem (rotação/espelho) antes de a redimensionar */ -}}
 {{- $imgOriginal := .img -}}
 {{- $img := $imgOriginal.Filter images.AutoOrient -}}
 

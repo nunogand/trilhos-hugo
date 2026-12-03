@@ -110,7 +110,7 @@
           {{- range $i, $p := $photos }}
           {{- /* o Hugo converte para minúsculas as chaves do front matter, por isso a procura é em minúsculas */}}
           {{- $caption := index $captions (lower $p.Name) | default (printf "Foto %d" (add $i 1)) }}
-          {{- $modal := partial "img-set.html" (dict "img" $p "widths" $modalConf.widths "format" $modalFmt) }}
+          {{- $modal := partial "img-set.html" (dict "img" ($p.Filter images.AutoOrient) "widths" $modalConf.widths "format" $modalFmt) }}
           <button type="button" class="gallery-item" aria-label="Ampliar: {{ $caption }}"
                   data-srcset="{{ $modal.srcset }}" data-caption="{{ $caption }}">
             {{ partial "picture.html" (dict "img" $p "preset" "gallery_thumb" "alt" $caption) }}

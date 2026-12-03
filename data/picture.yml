@@ -1,4 +1,7 @@
-# Presets do Jekyll Picture Tag (https://rbuchberger.github.io/jekyll_picture_tag/)
+# Presets de imagem usados por layouts/_partials/picture.html.
+#
+# "formats" por ordem de preferência do browser: o 1.º <source> que ele suportar é o escolhido,
+# por isso o formato mais eficiente (avif) tem de vir primeiro; o último é o <img> de recurso.
 #
 # Ordem das media queries em "sizes": da mais restritiva para a menos restritiva.
 
@@ -16,7 +19,7 @@ presets:
   # ---------------------------------------------------------------------------
   front_slideshow:
     formats:
-      - avif          # mais pequeno, mas exige suporte no ambiente de build (libvips)
+      - avif          # o mais pequeno, mas a codificação é mais lenta
       - webp
       - original
     widths: [960, 1280, 1920, 2560]
@@ -33,7 +36,7 @@ presets:
   #   >1180 px → duas colunas                            (≈ 341 px)
   # ---------------------------------------------------------------------------
   card:
-    formats: [webp, avif, original]
+    formats: [avif, webp, original]
     widths: [360, 480, 720, 960, 1280, 1500]
     sizes:
       w768: 'calc(100vw - 32px)'
@@ -49,7 +52,7 @@ presets:
   #   ≤1180 → 2 colunas, com painel lateral de 250 px
   #   >1180 → 3 colunas (≈ 357 px)
   card_vertical:
-    formats: [webp, avif, original]
+    formats: [avif, webp, original]
     widths: [360, 480, 720, 960, 1280, 1500]
     sizes:
       w768: 'calc(100vw - 32px)'
@@ -65,7 +68,7 @@ presets:
   #   ≤640 → 1 coluna · ≤960 → 2 colunas · >960 → 3 colunas (máx. ≈ 364 px)
   # ---------------------------------------------------------------------------
   gallery_thumb:
-    formats: [webp, avif, original]
+    formats: [avif, webp, original]
     widths: [320, 480, 640, 800, 1100]
     sizes:
       w640: 'calc(100vw - 80px)'
@@ -77,11 +80,9 @@ presets:
       img: 'loading="lazy" decoding="async"'
 
   # ---------------------------------------------------------------------------
-  # Lightbox: só o valor do atributo srcset (sem HTML à volta).
+  # Lightbox: só o valor do atributo srcset (sem HTML à volta), no 1.º formato da lista.
   # O trilho.js define o atributo "sizes" em função do ecrã e da proporção da foto.
   # ---------------------------------------------------------------------------
   modal_srcset:
-    markup: naked_srcset
-    formats: [webp, avif, original]
+    formats: [webp]
     widths: [800, 1280, 1920, 2560]
-    nomarkdown: false

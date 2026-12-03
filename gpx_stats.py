@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
 """
-Estatísticas dos ficheiros GPX dos trilhos (substitui _plugins/gpx_stats.rb do Jekyll).
+Estatísticas dos ficheiros GPX dos trilhos.
 
 Para cada page bundle em content/trilhos/<slug>/ que tenha um .gpx, calcula as
 estatísticas e escreve data/gpx/<slug>.json. O Hugo lê esse ficheiro em
-layouts/_partials/gpx-stats.html (hugo.Data.gpx).
+layouts/_partials/gpx-stats.html (hugo.Data.gpx). Tem de ser corrido ANTES do build.
 
 Uso (a partir da raiz do repositório):
 
-    python scripts/gpx_stats.py            # gera/atualiza data/gpx/*.json
-    python scripts/gpx_stats.py --check    # não escreve; falha (exit 1) se estiver desatualizado
-    python scripts/gpx_stats.py --watch    # volta a gerar sempre que um GPX mudar (usar com "hugo server")
+    python gpx_stats.py            # gera/atualiza data/gpx/*.json
+    python gpx_stats.py --check    # não escreve; falha (exit 1) se estiver desatualizado
+    python gpx_stats.py --watch    # volta a gerar sempre que um GPX mudar (usar com "hugo server")
 
-Regras herdadas do plugin Ruby:
+Regras:
   - usa o 1.º GPX por ordem alfabética, se houver vários;
   - namespaces ignorados (GPX 1.0 e 1.1);
   - segmentos: <trkseg>; senão <rte>; senão todos os <trkpt>; senão todos os <rtept>;
   - distância pela fórmula de haversine (raio da Terra 6 371 000 m), só entre pontos do mesmo segmento;
   - desníveis: soma simples das subidas/descidas entre pontos consecutivos, sem suavização;
   - duração: último instante menos o primeiro (só se houver 2+ instantes e a diferença for positiva);
-  - arredondamentos "meio para longe de zero" como o Float#round do Ruby (não o do Python).
+  - arredondamentos "meio para longe de zero" (90,5 → 91), e não o arredondamento ao par do
+    round() do Python (90,5 → 90).
 
-Diferença deliberada: as chaves sem valor (por exemplo, GPX sem altitudes ou sem tempos) são
-OMITIDAS do JSON em vez de ficarem a null, para que os templates possam usar `isset`.
+As chaves sem valor (por exemplo, GPX sem altitudes ou sem tempos) são OMITIDAS do JSON
+(não ficam a null), para que os templates possam usar `isset`.
 
 Só usa a biblioteca padrão (Python 3.8+).
 """
@@ -49,7 +50,7 @@ class GpxError(Exception):
 
 
 # --------------------------------------------------------------------------- #
-# Arredondamento como no Ruby
+# Arredondamento "meio para longe de zero"
 # --------------------------------------------------------------------------- #
 def _c_round(x):
     """round() do C: meio para longe de zero."""
@@ -60,14 +61,14 @@ def _c_round(x):
     return f - 1 if f - x >= 0.5 else f
 
 
-def ruby_round(x, ndigits=0):
-    """Float#round do Ruby (round_half_up). Sem ndigits devolve int."""
+def round_half_away(x, ndigits=0):
+    """Arredonda meio para longe de zero. Sem ndigits devolve int."""
     if ndigits == 0:
         return int(_c_round(x))
     s = 10.0 ** ndigits
     f = _c_round(x * s)
-    # correção de representação binária, como no round_half_up do Ruby
-    # (só pode diferir do round() do Python em empates exatos na última casa)
+    # correção de representação binária (só pode diferir do round() do Python
+    # em empates exatos na última casa)
     if x > 0:
         if (f + 0.5) / s <= x:
             f += 1
@@ -190,7 +191,7 @@ def pairs(segment):
 def format_duration(seconds):
     if seconds is None:
         return None
-    total_minutes = ruby_round(seconds / 60.0)
+    total_minutes = round_half_away(seconds / 60.0)
     hours, minutes = divmod(total_minutes, 60)
     return f"{hours}h {minutes:02d}m" if hours > 0 else f"{minutes}m"
 
@@ -202,7 +203,7 @@ def format_gpx_date(when):
 
 
 def iso8601(when):
-    """Como o Time#iso8601 do Ruby: segundos inteiros; "Z" para UTC."""
+    """ISO 8601 com segundos inteiros; "Z" para UTC."""
     text = when.replace(microsecond=0).isoformat()
     return text[:-6] + "Z" if text.endswith("+00:00") else text
 
@@ -243,19 +244,19 @@ def calculate_stats(path):
         duration_seconds = seconds if seconds > 0 else None
 
     stats = {
-        "distance_km": ruby_round(total_distance / 1000.0, 2),
-        "distance_m": ruby_round(total_distance),
-        "duration_seconds": None if duration_seconds is None else ruby_round(duration_seconds),
-        "duration_minutes": None if duration_seconds is None else ruby_round(duration_seconds / 60.0),
+        "distance_km": round_half_away(total_distance / 1000.0, 2),
+        "distance_m": round_half_away(total_distance),
+        "duration_seconds": None if duration_seconds is None else round_half_away(duration_seconds),
+        "duration_minutes": None if duration_seconds is None else round_half_away(duration_seconds / 60.0),
         "duration_formatted": format_duration(duration_seconds),
         "started_at": iso8601(started_at) if started_at else None,
         "finished_at": iso8601(finished_at) if finished_at else None,
         "date": started_at.strftime("%Y-%m-%d") if started_at else None,
         "date_formatted": format_gpx_date(started_at),
-        "elevation_min_m": ruby_round(min(elevations)) if elevations else None,
-        "elevation_max_m": ruby_round(max(elevations)) if elevations else None,
-        "elevation_gain_m": ruby_round(gain),
-        "elevation_loss_m": ruby_round(loss),
+        "elevation_min_m": round_half_away(min(elevations)) if elevations else None,
+        "elevation_max_m": round_half_away(max(elevations)) if elevations else None,
+        "elevation_gain_m": round_half_away(gain),
+        "elevation_loss_m": round_half_away(loss),
         "point_count": point_count,
         "segment_count": len(segments),
     }

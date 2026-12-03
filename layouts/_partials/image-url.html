@@ -32,7 +32,8 @@
 {{- end -}}
 {{- if $res -}}
   {{- if reflect.IsImageResourceProcessable $res -}}
-    {{- /* só reduz; nunca amplia. Converte sempre para WebP */ -}}
+    {{- /* EXIF: endireita a imagem; depois só reduz (nunca amplia) e converte sempre para WebP */ -}}
+    {{- $res = $res.Filter images.AutoOrient -}}
     {{- $spec := cond (gt $res.Width $w) (printf "resize %dx webp" $w) "webp" -}}
     {{- with $res.Process $spec }}{{ $url = .RelPermalink }}{{ end -}}
   {{- else -}}

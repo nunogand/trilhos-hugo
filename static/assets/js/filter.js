@@ -1,7 +1,7 @@
 /**
  * Filtros combináveis do arquivo (lógica E: só aparecem os cartões que têm TODAS as etiquetas selecionadas).
  *
- * Marcação esperada (ver tags.html):
+ * Marcação esperada (ver layouts/arquivo/section.html):
  *   #archive-grid > .post-card[data-tags="slug1 slug2"]   cartões
  *   .filter-button[data-filter="slug"] > .filter-count    botões (aria-pressed)
  *   .results-summary · .no-results · .clear-filters       estado e ações

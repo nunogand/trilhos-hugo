@@ -2,7 +2,7 @@
 title: Arquivo de percursos
 nav: arquivo
 aliases:
-  - /tags/                 # URL antigo (Jekyll)
+  - /tags/                 # URL antigo
 filter_field: places       # campo do front matter dos posts usado nos filtros
 hero_image: https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80
 hero_title: Arquivo de percursos

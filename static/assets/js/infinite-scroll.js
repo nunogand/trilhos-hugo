@@ -1,10 +1,10 @@
 /**
- * Scroll infinito para listas paginadas (jekyll-paginate).
+ * Scroll infinito para listas paginadas.
  *
  * Melhoria progressiva: sem JavaScript, o botão é uma ligação normal para a página seguinte.
  * Com JavaScript, vai buscar essa página, copia os cartões para a lista atual e atualiza a ligação.
  *
- * Marcação esperada (ver index.html):
+ * Marcação esperada (ver layouts/percursos/section.html):
  *   #post-cards                     lista onde os cartões são acrescentados
  *   #load-more-nav[data-auto-pages] contentor do botão (nº de carregamentos automáticos antes de exigir clique)
  *   #load-more                      <a rel="next" href="..."> para a página seguinte

@@ -3,7 +3,7 @@ title: Sobre
 nav: sobre
 layout: sobre
 aliases:
-  - /about.html            # URL antigo (Jekyll)
+  - /about.html            # URL antigo
 description: Sobre este diário fotográfico de trilhos e percursos pedestres.
 hero_title: Sobre
 hero_text: Um diário de caminhos, paisagens e fotografias.

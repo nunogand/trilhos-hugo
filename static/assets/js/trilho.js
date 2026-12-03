@@ -1,10 +1,10 @@
 /**
  * TRILHO — lógica específica da página (mapa, GPX, gráfico, galeria, lightbox).
- * A navegação e o botão "voltar ao topo" estão em assets/js/script.js (partilhado).
+ * A navegação e o botão "voltar ao topo" estão em assets/js/site.js (partilhado).
  *
- * Os dados vêm do HTML gerado pelo Jekyll (_layouts/trilho.html):
- *   <main id="conteudo" data-gpx="/fotos/post_x/ficheiro.gpx" data-folder="/fotos/post_x/">
- *   <button class="gallery-item" data-full="..." data-caption="...">   (uma por fotografia)
+ * Os dados vêm do HTML gerado por layouts/trilhos/page.html:
+ *   <main id="conteudo" data-gpx="/trilhos/<slug>/ficheiro.gpx" data-folder="content/trilhos/<slug>/">
+ *   <button class="gallery-item" data-srcset="..." data-caption="...">   (uma por fotografia)
  */
 const trailRoot = document.getElementById("conteudo");
 const GPX_URL = trailRoot.dataset.gpx || "";
@@ -146,7 +146,7 @@ async function loadGPX() {
 
 /**
  * GALERIA / LIGHTBOX
- * As miniaturas (<picture>) já vêm no HTML, geradas pelo Jekyll Picture Tag. Cada botão leva
+ * As miniaturas (<picture>) já vêm no HTML, geradas pelo Hugo (layouts/_partials/picture.html). Cada botão leva
  * data-srcset com as várias larguras da fotografia ampliada; aqui só se liga o lightbox e se
  * diz ao browser que tamanho a imagem terá no ecrã (atributo sizes), para ele descarregar
  * apenas a versão necessária (ecrã pequeno → ficheiro pequeno).
@@ -156,7 +156,7 @@ function initLightbox() {
   const MAX_H = 0.85;
 
   // Quanto se aceita esticar a melhor versão disponível (1 = nunca além dos píxeis reais do ecrã).
-  // O Jekyll Picture Tag não amplia imagens: se a fonte for pequena, a maior versão gerada também é
+  // As versões geradas nunca ampliam a imagem: se a fonte for pequena, a maior versão gerada também é
   // pequena, e esticá-la até ao tamanho do ecrã só a deixa desfocada. Sobe para 1.25–1.5 se preferires
   // uma imagem maior e ligeiramente mais suave em vez de uma mais pequena e nítida.
   const MAX_UPSCALE = 1;
@@ -206,7 +206,7 @@ function initLightbox() {
     if (d.maxW && d.maxW < wanted && !d.warned) {
       d.warned = true;
       console.info(`Lightbox: esta fotografia só tem versões até ${d.maxW}px de largura e este ecrã pedia ~${wanted}px. ` +
-                   `A imagem-fonte é pequena (o Jekyll Picture Tag não amplia), por isso é mostrada sem a esticar.`);
+                   `A imagem-fonte é pequena (as versões geradas nunca ampliam), por isso é mostrada sem a esticar.`);
     }
     mImg.alt = d.alt;
     mCap.textContent = d.caption;
