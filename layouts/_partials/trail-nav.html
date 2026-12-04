@@ -1,0 +1,74 @@
+{{- /*
+  "Continuar a explorar": percurso anterior/seguinte (por data) e percursos relacionados
+  (os que partilham mais etiquetas "places"; em empate, os mais recentes).
+  Contexto: a página do trilho.
+*/ -}}
+{{- $self := . -}}
+{{- $all := (where site.RegularPages "Section" "trilhos").ByDate -}}
+
+{{- $prev := "" -}}
+{{- $next := "" -}}
+{{- range $i, $p := $all -}}
+  {{- if eq $p.RelPermalink $self.RelPermalink -}}
+    {{- if gt $i 0 }}{{ $prev = index $all (sub $i 1) }}{{ end -}}
+    {{- if lt (add $i 1) (len $all) }}{{ $next = index $all (add $i 1) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* relacionados: pontuação = nº de etiquetas em comum; a chave soma o desempate pela data */ -}}
+{{- $mine := partial "chips.html" (dict "page" $self "field" "places") -}}
+{{- $scored := slice -}}
+{{- range $all -}}
+  {{- $other := . -}}
+  {{- if ne $other.RelPermalink $self.RelPermalink -}}
+    {{- $theirs := partial "chips.html" (dict "page" $other "field" "places") -}}
+    {{- $shared := 0 -}}
+    {{- range $mine }}{{ if in $theirs . }}{{ $shared = add $shared 1 }}{{ end }}{{ end -}}
+    {{- if gt $shared 0 -}}
+      {{- $scored = $scored | append (dict "page" $other "key" (int (add (mul $shared 10000000000) $other.Date.Unix))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $related := first 3 (sort $scored "key" "desc") -}}
+
+{{- if or $prev $next $related }}
+<section class="section" id="more-section" aria-labelledby="more-title">
+  <div class="container container--narrow">
+    <div class="section-header">
+      <h2 id="more-title">Continuar a explorar</h2>
+    </div>
+
+    {{- if or $prev $next }}
+    <nav class="trail-nav" aria-label="Percurso anterior e seguinte">
+      {{- with $prev }}
+      {{- $d := partial "trail-date.html" . }}
+      <a class="trail-nav-link trail-nav-prev" href="{{ .RelPermalink }}" rel="prev">
+        <span class="trail-nav-label">← Percurso anterior</span>
+        <strong>{{ .Title }}</strong>
+        <time datetime="{{ $d.Format "2006-01-02" }}">{{ $d.Format "02/01/2006" }}</time>
+      </a>
+      {{- else }}
+      <span></span>
+      {{- end }}
+      {{- with $next }}
+      {{- $d := partial "trail-date.html" . }}
+      <a class="trail-nav-link trail-nav-next" href="{{ .RelPermalink }}" rel="next">
+        <span class="trail-nav-label">Percurso seguinte →</span>
+        <strong>{{ .Title }}</strong>
+        <time datetime="{{ $d.Format "2006-01-02" }}">{{ $d.Format "02/01/2006" }}</time>
+      </a>
+      {{- end }}
+    </nav>
+    {{- end }}
+
+    {{- if $related }}
+    <h3 class="related-title">Percursos relacionados</h3>
+    <div class="post-cards archive-grid related-grid">
+      {{- range $related }}
+        {{ partial "card-post.html" (dict "post" .page "variant" "vertical" "chips" "places") }}
+      {{- end }}
+    </div>
+    {{- end }}
+  </div>
+</section>
+{{- end }}

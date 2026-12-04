@@ -1,0 +1,33 @@
+{{- /*
+  Fotografias de um trilho com os metadados EXIF, por ordem de captura.
+  Contexto: a página do trilho.
+  Devolve: lista de dicts com
+    img    recurso de imagem
+    taken  instante da captura em segundos Unix (0 se a fotografia não tiver data)
+    date   time.Time da captura ("" se não tiver)
+    lat    latitude do GPS da câmara (0 se não tiver)
+    lon    longitude do GPS da câmara (0 se não tiver)
+    key    chave de ordenação
+  Ordem: por data de captura; as fotografias sem data ficam no fim, por ordem de nome. A chave junta a data
+  e a posição por nome (taken × 100000 + posição), por isso a ordem é sempre determinística.
+
+  Fuso horário: o EXIF guarda a hora local da câmara sem fuso. O Hugo interpreta-a no "timeZone" de
+  hugo.yaml (Europe/Lisbon), que é o que permite compará-la com os instantes (UTC) do GPX.
+*/ -}}
+{{- $rows := slice -}}
+{{- range $i, $img := partial "bundle-photos.html" . -}}
+  {{- $taken := 0 -}}
+  {{- $when := "" -}}
+  {{- $lat := 0.0 -}}
+  {{- $lon := 0.0 -}}
+  {{- if reflect.IsImageResourceWithMeta $img -}}
+    {{- with $img.Meta -}}
+      {{- if not .Date.IsZero }}{{ $taken = .Date.Unix }}{{ $when = .Date }}{{ end -}}
+      {{- if or .Lat .Long }}{{ $lat = .Lat }}{{ $lon = .Long }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $base := 99999999999 -}}
+  {{- if $taken }}{{ $base = $taken }}{{ end -}}
+  {{- $rows = $rows | append (dict "img" $img "taken" $taken "date" $when "lat" $lat "lon" $lon "key" (int (add (mul $base 100000) $i))) -}}
+{{- end -}}
+{{- return (sort $rows "key") -}}

@@ -1,0 +1,7 @@
+{{- /*
+  Data de um trilho: a do primeiro instante do GPX (o dia do percurso) ou, se não houver GPX,
+  a do front matter. Contexto: a página do trilho. Devolve: time.Time.
+*/ -}}
+{{- $d := .Date -}}
+{{- with partial "gpx-stats.html" . }}{{ with .date }}{{ $d = time.AsTime . }}{{ end }}{{ end -}}
+{{- return $d -}}
