@@ -1,8 +1,8 @@
 # Trilhos – configuração do Hugo
 
-baseURL: "https://example.com/"   # TODO: domínio final (mantém a barra no fim)
+baseURL: "https://trilhos.nunogand.com/"   # TODO: domínio final (mantém a barra no fim)
 title: Trilhos
-locale: pt-PT                    # (languageCode foi descontinuado na v0.158)
+locale: pt-PT                    
 defaultContentLanguage: pt
 timeZone: Europe/Lisbon
 enableRobotsTXT: true
@@ -35,6 +35,9 @@ params:
   author: "Nuno Rodrigues"
   author_url: "https://nunogand.com"
   instagram: "https://instagram.com/nunogand"
+  twitter: "@nunogand"             # opcional: @utilizador no X/Twitter (twitter:site)
+  share_image: ""                 # opcional: imagem de partilha por omissão (ficheiro de assets/front/ ou URL);
+                                  # vazio = a 1.ª imagem (por ordem de nome) de assets/front/
   github_username: ""             # opcional: mostra a ligação ao GitHub no menu da entrada
   facebook: ""                    # opcional: URL completo; mostra a ligação ao Facebook
   preload_fonts:
