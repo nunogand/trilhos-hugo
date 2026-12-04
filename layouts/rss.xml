@@ -1,0 +1,36 @@
+{{- /*
+  Feed RSS (/index.xml): só os trilhos, os 20 mais recentes, cada um com a imagem de partilha
+  e a descrição. Apagar este ficheiro volta ao feed por omissão do Hugo (que inclui todas as páginas).
+*/ -}}
+{{- $sorted := (where site.RegularPages "Section" "trilhos").ByDate.Reverse -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{{ site.Title | transform.XMLEscape | safeHTML }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>{{ site.Params.description | default site.Title | transform.XMLEscape | safeHTML }}</description>
+    <generator>Hugo</generator>
+    <language>{{ site.Language.Locale }}</language>
+    {{- with $sorted }}
+    <lastBuildDate>{{ (index . 0).Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>
+    {{- end }}
+    {{- with .OutputFormats.Get "rss" }}
+    {{ printf "<atom:link href=%q rel=\"self\" type=%q />" .Permalink .MediaType.Type | safeHTML }}
+    {{- end }}
+    {{- range first 20 $sorted }}
+    {{- $p := . }}
+    {{- $img := partial "share-image.html" $p }}
+    {{- $desc := partial "page-description.html" $p }}
+    {{- $html := "" }}
+    {{- with $img }}{{ $html = printf `<p><img src="%s" alt="%s"></p>` .url ($p.Title | htmlEscape) }}{{ end }}
+    {{- with $desc }}{{ $html = printf "%s<p>%s</p>" $html (. | htmlEscape) }}{{ end }}
+    <item>
+      <title>{{ $p.Title | transform.XMLEscape | safeHTML }}</title>
+      <link>{{ $p.Permalink }}</link>
+      <pubDate>{{ $p.Date.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      <guid>{{ $p.Permalink }}</guid>
+      <description>{{ $html | transform.XMLEscape | safeHTML }}</description>
+    </item>
+    {{- end }}
+  </channel>
+</rss>
