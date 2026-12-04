@@ -3,24 +3,23 @@
  * A navegação e o botão "voltar ao topo" estão em assets/js/site.js (partilhado).
  *
  * Os dados vêm do HTML gerado por layouts/trilhos/page.html:
- *   <main id="conteudo" data-gpx="/trilhos/<slug>/ficheiro.gpx" data-folder="content/trilhos/<slug>/">
- *   <button class="gallery-item" data-srcset="..." data-caption="...">   (uma por fotografia)
+ *   <main id="conteudo" data-gpx="/trilhos/<slug>/ficheiro.gpx" data-folder="content/trilhos/<slug>/"
+ *         data-photo-offset="0">                                     (minutos a somar à hora EXIF das fotografias)
+ *   <button class="gallery-item" data-srcset="..." data-caption="..."
+ *           data-taken="1561104843" data-lat="41.1" data-lon="-8.3">   (uma por fotografia; data-* opcionais)
  */
 const trailRoot = document.getElementById("conteudo");
 const GPX_URL = trailRoot.dataset.gpx || "";
 const TRAIL_FOLDER = trailRoot.dataset.folder || "";
+const PHOTO_OFFSET_MS = (Number(trailRoot.dataset.photoOffset) || 0) * 60000;
 
 /**
  * MAP SETUP
  */
 const map = L.map("map").setView([41.2, -8.3], 12);
-const tileLayers = {
-  "Rua": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }),
-  "Satélite": L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "&copy; Esri" }),
-  "Topográfico": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "&copy; OpenTopoMap" })
-};
+const tileLayers = createTileLayers();   // assets/js/map-layers.js
 tileLayers["Rua"].addTo(map);
-L.control.layers(tileLayers, null, { position: "bottomleft" }).addTo(map);
+const layersControl = L.control.layers(tileLayers, null, { position: "bottomleft" }).addTo(map);
 
 let elevationChart, elevationMarker = null, trackPoints = [], chartDataPoints = [];
 
@@ -104,6 +103,62 @@ function updateMapMarker(lat, lng) {
 }
 function removeMapMarker() { if (elevationMarker) { map.removeLayer(elevationMarker); elevationMarker = null; } }
 
+/**
+ * FOTOGRAFIAS NO MAPA
+ * Cada botão da galeria pode trazer a posição (data-lat/data-lon, do GPS da câmara) ou o instante da captura
+ * (data-taken, segundos Unix). Sem GPS, a fotografia é colocada no ponto do GPX mais próximo desse instante,
+ * somado o desvio data-photo-offset. Fotografias fora do intervalo do GPX (com uma folga) não são colocadas.
+ * Fotografias muito próximas partilham um marcador, que mostra quantas são; clicar abre a lightbox na 1.ª.
+ */
+const PHOTO_MATCH_TOLERANCE_MS = 10 * 60 * 1000;
+const PHOTO_CLUSTER_METERS = 25;
+const CAMERA_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+
+// timed: pontos com instante, por ordem crescente; t: instante da fotografia (ms)
+function nearestTrackPoint(timed, t) {
+  if (!timed.length || t < timed[0].tMs - PHOTO_MATCH_TOLERANCE_MS || t > timed[timed.length - 1].tMs + PHOTO_MATCH_TOLERANCE_MS) return null;
+  let lo = 0, hi = timed.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (timed[mid].tMs < t) lo = mid + 1; else hi = mid; }
+  const after = timed[lo], before = timed[Math.max(0, lo - 1)];
+  return Math.abs(before.tMs - t) <= Math.abs(after.tMs - t) ? before : after;
+}
+
+// photos: [{ index, lat, lon }] → [{ lat, lon, items: [index, ...] }]
+function clusterPhotos(photos) {
+  const clusters = [];
+  photos.forEach(p => {
+    const near = clusters.find(c => haversineDistance(c, p) <= PHOTO_CLUSTER_METERS);
+    if (near) near.items.push(p.index); else clusters.push({ lat: p.lat, lon: p.lon, items: [p.index] });
+  });
+  return clusters;
+}
+
+function addPhotoMarkers() {
+  if (!lightbox) return;
+  const timed = trackPoints.filter(p => Number.isFinite(p.tMs)).sort((a, b) => a.tMs - b.tMs);
+  const placed = [];
+  document.querySelectorAll(".gallery-item").forEach((btn, index) => {
+    const lat = parseFloat(btn.dataset.lat), lon = parseFloat(btn.dataset.lon);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) { placed.push({ index, lat, lon }); return; }
+    if (!btn.dataset.taken) return;
+    const point = nearestTrackPoint(timed, Number(btn.dataset.taken) * 1000 + PHOTO_OFFSET_MS);
+    if (point) placed.push({ index, lat: point.lat, lon: point.lon });
+  });
+  if (!placed.length) return;
+
+  const layer = L.layerGroup();
+  clusterPhotos(placed).forEach(c => {
+    const n = c.items.length;
+    const icon = L.divIcon({ className: "photo-pin", html: `<span>${CAMERA_SVG}${n > 1 ? `<b>${n}</b>` : ""}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+    L.marker([c.lat, c.lon], { icon, title: n > 1 ? `Ver ${n} fotografias` : "Ver fotografia", riseOnHover: true, zIndexOffset: 400 })
+      .on("click", () => lightbox.open(c.items[0]))
+      .addTo(layer);
+  });
+  layer.addTo(map);
+  layersControl.addOverlay(layer, "Fotografias");
+  console.info(`Mapa: ${placed.length} de ${document.querySelectorAll(".gallery-item").length} fotografias colocadas.`);
+}
+
 async function loadGPX() {
   try {
     if (!GPX_URL) throw new Error(`Nenhum ficheiro .gpx encontrado em ${TRAIL_FOLDER || "(pasta não definida)"}`);
@@ -115,7 +170,7 @@ async function loadGPX() {
     const pts = getXmlElements(xml, "trkpt");
     if (!pts.length) throw new Error("Sem pontos no GPX");
 
-    trackPoints = pts.map(p => ({ lat: parseFloat(p.getAttribute("lat")), lon: parseFloat(p.getAttribute("lon")), elevation: parseFloat(getXmlText(p, "ele")) || null, time: new Date(getXmlText(p, "time")) || null })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    trackPoints = pts.map(p => ({ lat: parseFloat(p.getAttribute("lat")), lon: parseFloat(p.getAttribute("lon")), elevation: parseFloat(getXmlText(p, "ele")) || null, time: new Date(getXmlText(p, "time")) || null, tMs: Date.parse(getXmlText(p, "time") || "") })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
     if (trackPoints.length < 2) throw new Error("Pontos insuficientes");
 
     let totalDist = 0, gain = 0, loss = 0; const eData = [];
@@ -132,6 +187,7 @@ async function loadGPX() {
     L.marker(ll[0], { icon: createIcon('#3f7d46') }).addTo(map).bindPopup("Início");
     L.marker(ll[ll.length-1], { icon: createIcon('#1f3d2b') }).addTo(map).bindPopup("Fim");
     map.fitBounds(L.polyline(ll).getBounds(), { padding: [40, 40] });
+    addPhotoMarkers();
 
     updateStats({ distanceKm: totalDist / 1000, elevationGain: gain, elevationLoss: loss, durationMs: dur, pointsCount: trackPoints.length });
     if (eData.length > 1) renderElevationChart(eData);
@@ -175,7 +231,7 @@ function initLightbox() {
       caption: btn.dataset.caption || img.alt
     };
   });
-  if (!images.length) return;
+  if (!images.length) return null;
 
   const modal = document.getElementById("modal");
   const mImg = document.getElementById("modalImg");
@@ -242,10 +298,12 @@ function initLightbox() {
   window.addEventListener("resize", () => {
     if (modal.classList.contains("open")) mImg.sizes = `${displayWidth(images[current])}px`;
   });
+
+  return { open };   // usado pelos marcadores de fotografias no mapa
 }
 
 document.getElementById('pip-chart-container').addEventListener('mousedown', e => e.stopPropagation());
 document.getElementById('pip-chart-container').addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
 
-initLightbox();
+const lightbox = initLightbox();
 loadGPX();
