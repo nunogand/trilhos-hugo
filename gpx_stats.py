@@ -20,7 +20,9 @@ Regras:
   - desníveis: soma simples das subidas/descidas entre pontos consecutivos, sem suavização;
   - duração: último instante menos o primeiro (só se houver 2+ instantes e a diferença for positiva);
   - arredondamentos "meio para longe de zero" (90,5 → 91), e não o arredondamento ao par do
-    round() do Python (90,5 → 90).
+    round() do Python (90,5 → 90);
+  - "track": traçado simplificado (Douglas–Peucker, no máximo ~500 pontos, coordenadas com 5 casas
+    decimais) para o mapa global; uma lista de segmentos, cada um uma lista de [lat, lon].
 
 As chaves sem valor (por exemplo, GPX sem altitudes ou sem tempos) são OMITIDAS do JSON
 (não ficam a null), para que os templates possam usar `isset`.
@@ -38,6 +40,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 EARTH_RADIUS_METERS = 6_371_000.0
+
+# Traçado simplificado para o mapa global (campo "track")
+TRACK_MAX_POINTS = 500
+TRACK_TOLERANCES_METERS = (8, 12, 20, 35, 60, 100, 200)   # tolerâncias tentadas, da mais fina à mais grosseira
 
 MONTH_NAMES_PT = [
     "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -184,6 +190,62 @@ def haversine_distance(first, second):
     return EARTH_RADIUS_METERS * 2.0 * math.atan2(math.sqrt(h), math.sqrt(1.0 - h))
 
 
+def _project(segment):
+    """Projeção equiretangular local (metros) em torno do 1.º ponto: suficiente para simplificar."""
+    lat0 = radians(segment[0]["latitude"])
+    lon0 = segment[0]["longitude"]
+    kx = math.cos(lat0) * (math.pi / 180.0) * EARTH_RADIUS_METERS
+    ky = (math.pi / 180.0) * EARTH_RADIUS_METERS
+    return [((p["longitude"] - lon0) * kx, (p["latitude"] - segment[0]["latitude"]) * ky) for p in segment]
+
+
+def simplify_indices(xy, tolerance):
+    """Douglas–Peucker iterativo: índices dos pontos a manter (sempre o 1.º e o último)."""
+    n = len(xy)
+    keep = [False] * n
+    keep[0] = keep[-1] = True
+    stack = [(0, n - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        ax, ay = xy[a]
+        dx, dy = xy[b][0] - ax, xy[b][1] - ay
+        length2 = dx * dx + dy * dy
+        farthest, index = -1.0, -1
+        for i in range(a + 1, b):
+            px, py = xy[i][0] - ax, xy[i][1] - ay
+            if length2 == 0:
+                distance = math.hypot(px, py)
+            else:
+                t = max(0.0, min(1.0, (px * dx + py * dy) / length2))
+                distance = math.hypot(px - t * dx, py - t * dy)
+            if distance > farthest:
+                farthest, index = distance, i
+        if farthest > tolerance:
+            keep[index] = True
+            stack.append((a, index))
+            stack.append((index, b))
+    return [i for i, k in enumerate(keep) if k]
+
+
+def simplified_track(segments, max_points=TRACK_MAX_POINTS):
+    """Lista de segmentos simplificados ([[lat, lon], ...]) com no máximo ~max_points pontos no total."""
+    projected = [(s, _project(s)) for s in segments if len(s) >= 2]
+    result = []
+    for tolerance in TRACK_TOLERANCES_METERS:
+        result = []
+        for segment, xy in projected:
+            kept = simplify_indices(xy, tolerance)
+            result.append([[round(segment[i]["latitude"], 5), round(segment[i]["longitude"], 5)] for i in kept])
+        if sum(len(s) for s in result) <= max_points:
+            return result
+    # último recurso: amostragem uniforme (percursos enormes ou muito ruidosos)
+    total = sum(len(s) for s in result) or 1
+    step = math.ceil(total / max_points)
+    return [s[::step] if s[::step][-1] == s[-1] else s[::step] + [s[-1]] for s in result]
+
+
 def pairs(segment):
     return zip(segment, segment[1:])
 
@@ -259,6 +321,7 @@ def calculate_stats(path):
         "elevation_loss_m": round_half_away(loss),
         "point_count": point_count,
         "segment_count": len(segments),
+        "track": simplified_track(segments),
     }
     return {k: v for k, v in stats.items() if v is not None}
 
@@ -288,7 +351,13 @@ def find_gpx(bundle):
 
 
 def render_json(stats):
-    return json.dumps(stats, ensure_ascii=False, indent=2) + "\n"
+    """JSON legível: os valores simples com indentação e cada segmento do traçado numa só linha."""
+    scalars = {k: v for k, v in stats.items() if k != "track"}
+    text = json.dumps(scalars, ensure_ascii=False, indent=2)
+    if "track" in stats:
+        segments = ",\n    ".join(json.dumps(s, separators=(",", ":")) for s in stats["track"])
+        text = text[:-2] + ',\n  "track": [\n    ' + segments + "\n  ]\n}"
+    return text + "\n"
 
 
 def run(repo, check=False):
