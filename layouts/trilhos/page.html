@@ -5,6 +5,8 @@
     cover: capa.jpg        opcional; fixa a capa (cartões e hero). Sem isto, escolha estável entre as fotografias
     hero_image: foto.jpg   opcional; só para o hero (ficheiro do bundle, ficheiro de assets/front/ ou URL)
     captions:              opcional; legenda por nome de ficheiro   (IMG_0012.jpg: Ponte sobre o rio)
+    photo_offset: -60      opcional; minutos a somar à hora EXIF das fotografias para as colocar no mapa
+                           (relógio da câmara adiantado/atrasado ou noutro fuso)
 
   Do bundle vêm: o 1.º .gpx (por ordem alfabética) e as imagens (por ordem de nome).
   Hero: hero_image → capa (cover/escolha estável) → imagem por omissão.
@@ -53,7 +55,8 @@
 <!-- Dados para o JavaScript: caminho do GPX e pasta (usada em mensagens de erro) -->
 <main id="conteudo"
       data-gpx="{{ with $gpx }}{{ .RelPermalink }}{{ end }}"
-      data-folder="{{ printf "content/trilhos/%s/" .File.ContentBaseName }}">
+      data-folder="{{ printf "content/trilhos/%s/" .File.ContentBaseName }}"
+      data-photo-offset="{{ int (.Params.photo_offset | default 0) }}">
 
   {{- if $text }}
   <!-- TEXTO DO POST -->
@@ -89,13 +92,17 @@
           <div class="trail-stat"><span class="trail-stat-label">Duração</span><strong class="trail-stat-value" id="duration">—</strong></div>
           <div class="trail-stat"><span class="trail-stat-label">Pontos GPX</span><strong class="trail-stat-value" id="points">—</strong></div>
           <div class="trail-status" id="status" role="status"><span class="spinner spinner--small"></span> A carregar dados...</div>
+          {{- with $gpx }}
+          <a class="button download-gpx" href="{{ .RelPermalink }}" download="{{ $.File.ContentBaseName }}.gpx">Descarregar GPX</a>
+          {{- end }}
         </aside>
       </div>
     </div>
   </section>
 
   {{- if $photos }}
-  <!-- GALERIA (gerada pelo Hugo a partir das imagens do bundle) -->
+  <!-- GALERIA (gerada pelo Hugo a partir das imagens do bundle, por ordem de captura) -->
+  {{- $rows := partial "trail-photos.html" . }}
   {{- $captions := .Params.captions | default (dict) }}
   {{- $modalConf := index hugo.Data.picture.presets "modal_srcset" }}
   {{- $modalFmt := index ($modalConf.formats | default (slice "original")) 0 }}
@@ -107,13 +114,28 @@
       </div>
       <div class="panel gallery-card">
         <div class="gallery" id="gallery-container">
-          {{- range $i, $p := $photos }}
+          {{- range $i, $row := $rows }}
+          {{- $p := $row.img }}
           {{- /* o Hugo converte para minúsculas as chaves do front matter, por isso a procura é em minúsculas */}}
-          {{- $caption := index $captions (lower $p.Name) | default (printf "Foto %d" (add $i 1)) }}
+          {{- $custom := index $captions (lower $p.Name) }}
+          {{- $when := "" }}
+          {{- with $row.date }}{{ $when = .Format "02/01/2006, 15:04" }}{{ end }}
+          {{- /* legenda própria; senão a data e hora da captura; senão "Foto N". O alt só repete a legenda se for própria */}}
+          {{- $caption := "" }}
+          {{- $alt := "" }}
+          {{- if $custom }}
+            {{- $caption = $custom }}
+            {{- $alt = $custom }}
+          {{- else }}
+            {{- if $when }}{{ $caption = $when }}{{ else }}{{ $caption = printf "Foto %d" (add $i 1) }}{{ end }}
+            {{- $alt = printf "Fotografia %d de %d — %s" (add $i 1) (len $rows) $.Title }}
+          {{- end }}
           {{- $modal := partial "img-set.html" (dict "img" ($p.Filter images.AutoOrient) "widths" $modalConf.widths "format" $modalFmt) }}
           <button type="button" class="gallery-item" aria-label="Ampliar: {{ $caption }}"
-                  data-srcset="{{ $modal.srcset }}" data-caption="{{ $caption }}">
-            {{ partial "picture.html" (dict "img" $p "preset" "gallery_thumb" "alt" $caption) }}
+                  data-srcset="{{ $modal.srcset }}" data-caption="{{ $caption }}"
+                  {{- with $row.taken }} data-taken="{{ . }}"{{ end }}
+                  {{- if or $row.lat $row.lon }} data-lat="{{ $row.lat }}" data-lon="{{ $row.lon }}"{{ end }}>
+            {{ partial "picture.html" (dict "img" $p "preset" "gallery_thumb" "alt" $alt) }}
             <div class="gallery-overlay"><div class="gallery-icon" aria-hidden="true">+</div></div>
           </button>
           {{- end }}
@@ -122,6 +144,8 @@
     </div>
   </section>
   {{- end }}
+
+  {{ partial "trail-nav.html" . }}
 </main>
 {{ end }}
 
@@ -135,6 +159,7 @@
 {{ define "scripts" }}
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="{{ "assets/js/map-layers.js" | relURL }}"></script>  <!-- camadas de mosaicos, partilhadas com o mapa global -->
   <script src="{{ "assets/js/site.js" | relURL }}"></script>  <!-- partilhado: navegação e "voltar ao topo" -->
   <script src="{{ "assets/js/trilho.js" | relURL }}"></script>  <!-- específico dos trilhos -->
 {{ end }}
