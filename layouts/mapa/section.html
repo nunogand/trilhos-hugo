@@ -1,0 +1,149 @@
+{{- /*
+  Mapa global (content/mapa/_index.md): totais, mapa com todos os percursos, resumo por ano e lista.
+  Tudo vem de data/gpx/*.json (gerados por gpx_stats.py); o traçado de cada percurso é o campo "track".
+  O Hugo publica os traçados num único ficheiro (tracks.<hash>.json) que assets/js/mapa.js carrega.
+*/ -}}
+{{ define "head_extra" }}
+  <!-- Leaflet CSS: obrigatório para o mapa. -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+{{ end }}
+
+{{ define "main" }}
+{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
+{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
+{{- $posts := (where site.RegularPages "Section" "trilhos").ByDate.Reverse -}}
+
+{{- /* totais e dados do mapa */ -}}
+{{- $items := slice -}}
+{{- $count := 0 -}}
+{{- $km := 0.0 -}}
+{{- $gain := 0.0 -}}
+{{- $secs := 0.0 -}}
+{{- $topM := 0.0 -}}
+{{- $topTitle := "" -}}
+{{- $topURL := "" -}}
+{{- $longKm := 0.0 -}}
+{{- $longTitle := "" -}}
+{{- $longURL := "" -}}
+{{- $yearList := slice -}}
+{{- range $posts -}}
+  {{- $p := . -}}
+  {{- $s := partial "gpx-stats.html" $p -}}
+  {{- if $s -}}
+    {{- $d := partial "trail-date.html" $p -}}
+    {{- $count = add $count 1 -}}
+    {{- $yearList = $yearList | append $d.Year -}}
+    {{- if isset $s "distance_km" -}}
+      {{- $km = add $km $s.distance_km -}}
+      {{- if gt $s.distance_km $longKm }}{{ $longKm = $s.distance_km }}{{ $longTitle = $p.Title }}{{ $longURL = $p.RelPermalink }}{{ end -}}
+    {{- end -}}
+    {{- if isset $s "elevation_gain_m" }}{{ $gain = add $gain $s.elevation_gain_m }}{{ end -}}
+    {{- if isset $s "duration_seconds" }}{{ $secs = add $secs $s.duration_seconds }}{{ end -}}
+    {{- if isset $s "elevation_max_m" -}}
+      {{- if gt $s.elevation_max_m $topM }}{{ $topM = $s.elevation_max_m }}{{ $topTitle = $p.Title }}{{ $topURL = $p.RelPermalink }}{{ end -}}
+    {{- end -}}
+    {{- if isset $s "track" -}}
+      {{- $items = $items | append (dict "title" $p.Title "url" $p.RelPermalink "date" ($d.Format "2006-01-02") "year" $d.Year "km" ($s.distance_km | default 0) "duration" ($s.duration_formatted | default "") "track" $s.track) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* por ano (do mais antigo para o mais recente) */ -}}
+{{- $yearRows := slice -}}
+{{- $maxYearKm := 0.0 -}}
+{{- range $y := sort ($yearList | uniq) -}}
+  {{- $yn := 0 -}}
+  {{- $ykm := 0.0 -}}
+  {{- range $posts -}}
+    {{- $p := . -}}
+    {{- $s := partial "gpx-stats.html" $p -}}
+    {{- if $s -}}
+      {{- $d := partial "trail-date.html" $p -}}
+      {{- if eq $d.Year $y }}{{ $yn = add $yn 1 }}{{ $ykm = add $ykm ($s.distance_km | default 0) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt $ykm $maxYearKm }}{{ $maxYearKm = $ykm }}{{ end -}}
+  {{- $yearRows = $yearRows | append (dict "year" $y "n" $yn "km" $ykm) -}}
+{{- end -}}
+{{- if not $maxYearKm }}{{ $maxYearKm = 1.0 }}{{ end -}}
+
+{{- /* tempo total em horas e minutos; desnível com separador de milhares (espaço sem quebra) */ -}}
+{{- $totalMin := int (math.Round (div $secs 60.0)) -}}
+{{- $gainTxt := replaceRE `^(\d+)(\d{3})$` "${1}\u00a0${2}" (printf "%d" (int (math.Round $gain))) -}}
+
+<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="hero-content">
+    <h1>{{ .Params.hero_title | default .Title }}</h1>
+    {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
+    <div class="hero-cta"><a class="button" href="#conteudo">Ver o mapa</a></div>
+  </div>
+</header>
+
+<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+  <div class="container container--narrow">
+
+    {{- if $count }}
+    <div class="section-header">
+      <h2>O diário em números</h2>
+    </div>
+    <div class="totals">
+      <div class="total"><span class="total-label">Percursos</span><strong class="total-value">{{ $count }}</strong></div>
+      <div class="total"><span class="total-label">Distância</span><strong class="total-value">{{ replace (printf "%.1f" $km) "." "," }} km</strong></div>
+      <div class="total"><span class="total-label">Desnível positivo</span><strong class="total-value">{{ $gainTxt }} m</strong></div>
+      <div class="total"><span class="total-label">Tempo em marcha</span><strong class="total-value">{{ div $totalMin 60 }}h {{ printf "%02d" (mod $totalMin 60) }}m</strong></div>
+      {{- if $topM }}
+      <div class="total"><span class="total-label">Ponto mais alto</span><strong class="total-value">{{ int $topM }} m</strong><a class="total-note" href="{{ $topURL }}">{{ $topTitle }}</a></div>
+      {{- end }}
+      {{- if $longKm }}
+      <div class="total"><span class="total-label">Percurso mais longo</span><strong class="total-value">{{ replace (printf "%.1f" $longKm) "." "," }} km</strong><a class="total-note" href="{{ $longURL }}">{{ $longTitle }}</a></div>
+      {{- end }}
+    </div>
+    {{- end }}
+
+    {{- $tracks := resources.FromString "data/tracks.json" ($items | jsonify) | fingerprint }}
+    <div class="panel map-card map-card--global">
+      <div class="map-canvas" id="global-map" data-tracks="{{ $tracks.RelPermalink }}" role="region" aria-label="Mapa com todos os percursos"></div>
+    </div>
+    <ul class="map-legend" id="map-legend" aria-label="Legenda: uma cor por ano"></ul>
+    <p class="map-note" id="map-status" role="status" hidden></p>
+
+    <div class="map-extra">
+      {{- if $yearRows }}
+      <section class="panel years-card" aria-labelledby="years-title">
+        <h3 class="panel-title" id="years-title">Por ano</h3>
+        <ul class="year-list">
+          {{- range $yearRows }}
+          <li class="year-row">
+            <span class="year-label">{{ .year }}</span>
+            <span class="year-bar" style="{{ printf "--w:%.1f%%" (div (mul .km 100.0) $maxYearKm) | safeCSS }}"></span>
+            <span class="year-km">{{ replace (printf "%.1f" .km) "." "," }} km · {{ .n }} percurso{{ if ne .n 1 }}s{{ end }}</span>
+          </li>
+          {{- end }}
+        </ul>
+      </section>
+      {{- end }}
+
+      <section class="panel trail-index-card" aria-labelledby="index-title">
+        <h3 class="panel-title" id="index-title">Todos os percursos</h3>
+        <ul class="trail-index">
+          {{- range $posts }}
+          {{- $d := partial "trail-date.html" . }}
+          {{- $s := partial "gpx-stats.html" . }}
+          <li>
+            <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+            <span>{{ $d.Format "02/01/2006" }}{{ if $s }}{{ if isset $s "distance_km" }} · {{ replace (printf "%v" $s.distance_km) "." "," }} km{{ end }}{{ end }}</span>
+          </li>
+          {{- end }}
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+{{ end }}
+
+{{ define "scripts" }}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="{{ "assets/js/map-layers.js" | relURL }}"></script>
+  <script src="{{ "assets/js/site.js" | relURL }}"></script>  <!-- partilhado: navegação e "voltar ao topo" -->
+  <script src="{{ "assets/js/mapa.js" | relURL }}"></script>
+{{ end }}
