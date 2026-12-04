@@ -11,7 +11,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
 <title>{{ .Title | default site.Title }}</title>
-{{ with .Description | default site.Params.description }}<meta name="description" content="{{ . | plainify | replaceRE `\s+` " " | strings.TrimSpace }}">{{ end }}
+{{ with partial "page-description.html" . }}<meta name="description" content="{{ . }}">{{ end }}
+{{ partial "seo.html" . }}
 
 <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
 <link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32">
