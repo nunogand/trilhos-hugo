@@ -1,0 +1,21 @@
+{{- /*
+  Descrição de uma página em texto simples (meta description, Open Graph, Twitter, RSS).
+  Contexto: a página.
+  Precedência:
+    1. description do front matter;
+    2. trilhos: resumo gerado a partir do GPX ("Percurso de 28,15 km, 8h 12m, altitude máxima 1365 m.");
+    3. params.description do site.
+  Devolve: texto sem HTML e com espaços normalizados.
+*/ -}}
+{{- $d := .Description | plainify | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- if and (not $d) (eq .Kind "page") (eq .Section "trilhos") -}}
+  {{- with partial "gpx-stats.html" . -}}
+    {{- $parts := slice -}}
+    {{- if isset . "distance_km" }}{{ $parts = $parts | append (printf "%s km" (replace (printf "%v" .distance_km) "." ",")) }}{{ end -}}
+    {{- if isset . "duration_formatted" }}{{ $parts = $parts | append .duration_formatted }}{{ end -}}
+    {{- if isset . "elevation_max_m" }}{{ $parts = $parts | append (printf "altitude máxima %v m" .elevation_max_m) }}{{ end -}}
+    {{- if $parts }}{{ $d = printf "Percurso de %s." (delimit $parts ", ") }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $d }}{{ $d = site.Params.description | default "" | plainify | replaceRE `\s+` " " | strings.TrimSpace }}{{ end -}}
+{{- return $d -}}

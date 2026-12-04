@@ -1,0 +1,65 @@
+{{- /*
+  Imagem de partilha (Open Graph / Twitter): JPEG 1200×630, recortado e já endireitado (EXIF).
+  Contexto: a página.
+  Precedência:
+    1. share_image no front matter (ficheiro do bundle, de assets/front/, caminho desde assets/ ou URL);
+    2. trilhos: a capa (cover do front matter ou escolha estável, ver cover.html);
+    3. params.share_image em hugo.yaml;
+    4. a 1.ª imagem (por ordem de nome) de assets/<params.trilhos.front.folder>/.
+  Devolve: dict com url (absoluto), width e height — ou só url, se a imagem for um URL externo —,
+  ou "" se não houver imagem.
+*/ -}}
+{{- $conf := site.Params.trilhos.front | default (dict) -}}
+{{- $folder := replaceRE `^/+|/+$` "" ($conf.folder | default "front") -}}
+{{- $res := "" -}}
+{{- $ext := "" -}}
+
+{{- /* 1. share_image da página */ -}}
+{{- with .Params.share_image -}}
+  {{- $s := . | string | strings.TrimSpace -}}
+  {{- if strings.Contains $s "://" -}}
+    {{- $ext = $s -}}
+  {{- else -}}
+    {{- with $.Resources.GetMatch $s -}}
+      {{- $res = . -}}
+    {{- else -}}
+      {{- $path := cond (strings.Contains $s "/") (replaceRE `^/+` "" $s) (printf "%s/%s" $folder $s) -}}
+      {{- with resources.Get $path -}}{{- $res = . -}}{{- else -}}{{- warnf "share_image %q não encontrada (página %s)" $s $.File.Path -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* 2. capa do trilho */ -}}
+{{- if and (not $res) (not $ext) (eq .Kind "page") (eq .Section "trilhos") -}}
+  {{- $c := partial "cover.html" . -}}
+  {{- with $c.img }}{{ $res = . }}{{ else with $c.url }}{{ $ext = . }}{{ end -}}
+{{- end -}}
+
+{{- /* 3. params.share_image  /  4. 1.ª imagem de assets/<pasta>/ */ -}}
+{{- if and (not $res) (not $ext) -}}
+  {{- with site.Params.share_image -}}
+    {{- $s := . | string | strings.TrimSpace -}}
+    {{- if strings.Contains $s "://" -}}
+      {{- $ext = $s -}}
+    {{- else -}}
+      {{- $path := cond (strings.Contains $s "/") (replaceRE `^/+` "" $s) (printf "%s/%s" $folder $s) -}}
+      {{- with resources.Get $path -}}{{- $res = . -}}{{- else -}}{{- warnf "params.share_image %q não encontrada em assets/" $s -}}{{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- range resources.Match (printf "%s/*" $folder) -}}
+      {{- if and (not $res) (reflect.IsImageResourceProcessable .) }}{{ $res = . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $out := "" -}}
+{{- if $res -}}
+  {{- if reflect.IsImageResourceProcessable $res -}}
+    {{- $oriented := $res.Filter images.AutoOrient -}}
+    {{- $card := $oriented.Fill "1200x630 jpg q85" -}}
+    {{- $out = dict "url" $card.Permalink "width" $card.Width "height" $card.Height -}}
+  {{- end -}}
+{{- else if $ext -}}
+  {{- $out = dict "url" (cond (strings.Contains $ext "://") $ext (absURL $ext)) -}}
+{{- end -}}
+{{- return $out -}}

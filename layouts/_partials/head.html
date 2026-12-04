@@ -4,11 +4,12 @@
 */ -}}
 {{- $title := .Title -}}
 {{- if eq .Kind "404" }}{{ $title = "Página não encontrada" }}{{ end -}}
-{{- $desc := .Description | default site.Params.description | plainify | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- $desc := partial "page-description.html" . -}}
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ with $title }}{{ . }} – {{ end }}{{ site.Title }}</title>
 {{ with $desc }}<meta name="description" content="{{ . }}">{{ end }}
+{{ if eq .Kind "404" }}<meta name="robots" content="noindex">{{ else }}{{ partial "seo.html" . }}{{ end }}
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
