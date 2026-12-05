@@ -11,13 +11,23 @@
 {{ with $desc }}<meta name="description" content="{{ . }}">{{ end }}
 {{ if eq .Kind "404" }}<meta name="robots" content="noindex">{{ else }}{{ partial "seo.html" . }}{{ end }}
 
+{{- /* Fontes. Abel: própria (declarada em trilhos.css) e pré-carregada. Inter: a cópia própria, se existir
+       (vendor.py), é declarada aqui e pré-carregada; senão carrega-se do Google Fonts. */ -}}
+{{ range site.Params.preload_fonts }}<link rel="preload" href="{{ . | relURL }}" as="font" type="font/woff2" crossorigin>
+{{ end }}
+{{- $inter := "assets/vendor/inter/inter-latin-wght-normal.woff2" -}}
+{{- if os.FileExists (printf "static/%s" $inter) }}
+<link rel="preload" href="{{ $inter | relURL }}" as="font" type="font/woff2" crossorigin>
+<style>{{ printf `@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("%s") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}` ($inter | relURL) | safeCSS }}</style>
+{{- else }}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abel&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+{{- end }}
 
 <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
 <link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32">
 <link rel="apple-touch-icon" href="{{ "apple-touch-icon.png" | relURL }}">
 <link rel="manifest" href="{{ "site.webmanifest" | relURL }}">
 
-<link rel="stylesheet" href="{{ "assets/css/trilhos.css" | relURL }}">
+{{ with partial "asset.html" "css/trilhos.css" }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}

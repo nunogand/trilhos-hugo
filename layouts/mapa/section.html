@@ -4,13 +4,12 @@
   O Hugo publica os traçados num único ficheiro (tracks.<hash>.json) que assets/js/mapa.js carrega.
 */ -}}
 {{ define "head_extra" }}
-  <!-- Leaflet CSS: obrigatório para o mapa. -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+{{ partial "hero-head.html" (dict "hero" .Params.hero_image "section" .Params.section_image "page" .) }}
+  <!-- Leaflet CSS: obrigatório para o mapa (cópia local, se existir; ver vendor.py) -->
+  <link rel="stylesheet" href="{{ partial "vendor.html" "leaflet.css" }}">
 {{ end }}
 
 {{ define "main" }}
-{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
-{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
 {{- $posts := (where site.RegularPages "Section" "trilhos").ByDate.Reverse -}}
 
 {{- /* totais e dados do mapa */ -}}
@@ -71,7 +70,7 @@
 {{- $totalMin := int (math.Round (div $secs 60.0)) -}}
 {{- $gainTxt := replaceRE `^(\d+)(\d{3})$` "${1}\u00a0${2}" (printf "%d" (int (math.Round $gain))) -}}
 
-<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+<header class="hero">
   <div class="hero-content">
     <h1>{{ .Params.hero_title | default .Title }}</h1>
     {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
@@ -79,7 +78,7 @@
   </div>
 </header>
 
-<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+<main id="conteudo" class="section section--photo">
   <div class="container container--narrow">
 
     {{- if $count }}
@@ -142,8 +141,8 @@
 {{ end }}
 
 {{ define "scripts" }}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-  <script src="{{ "assets/js/map-layers.js" | relURL }}"></script>
-  <script src="{{ "assets/js/site.js" | relURL }}"></script>  <!-- partilhado: navegação e "voltar ao topo" -->
-  <script src="{{ "assets/js/mapa.js" | relURL }}"></script>
+  <script src="{{ partial "vendor.html" "leaflet.js" }}"></script>
+  {{- range slice "js/map-layers.js" "js/site.js" "js/mapa.js" }}
+  {{ with partial "asset.html" . }}<script src="{{ .RelPermalink }}"></script>{{ end }}
+  {{- end }}
 {{ end }}

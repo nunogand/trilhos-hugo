@@ -1,0 +1,46 @@
+{{- /*
+  Resolve um valor de front matter (ou um recurso) numa imagem. Contexto: dict com
+    src   recurso de imagem | URL completo | "pasta/ficheiro.jpg" (desde assets/) | "ficheiro.jpg"
+    page  (opcional) página cujo bundle é pesquisado primeiro para nomes de ficheiro simples
+  Nomes simples (sem "/") procuram-se no bundle da página e depois em assets/<params.trilhos.front.folder>/.
+  URLs remotos são descarregados no build (e ficam em cache), para serem tratados como imagens locais:
+  redimensionados, convertidos e servidos pelo próprio site. Se o download falhar, avisa e devolve o URL
+  original, para a página não ficar sem imagem.
+  Devolve: dict com
+    res  recurso de imagem processável, ou ""
+    url  URL original, só quando não foi possível obter um recurso (ou "")
+*/ -}}
+{{- $src := .src -}}
+{{- $conf := site.Params.trilhos.front | default (dict) -}}
+{{- $folder := replaceRE `^/+|/+$` "" ($conf.folder | default "front") -}}
+{{- $res := "" -}}
+{{- $url := "" -}}
+{{- if $src -}}
+  {{- if reflect.IsImageResourceProcessable $src -}}
+    {{- $res = $src -}}
+  {{- else -}}
+    {{- $s := $src | string | strings.TrimSpace -}}
+    {{- if strings.Contains $s "://" -}}
+      {{- with try (resources.GetRemote $s) -}}
+        {{- with .Err -}}
+          {{- warnf "Não foi possível descarregar %q (%s). Usa-se o URL original." $s . -}}
+          {{- $url = $s -}}
+        {{- else with .Value -}}
+          {{- if reflect.IsImageResourceProcessable . }}{{ $res = . }}{{ else }}{{ $url = $s }}{{ end -}}
+        {{- else -}}
+          {{- warnf "%q não devolveu nenhuma imagem. Usa-se o URL original." $s -}}
+          {{- $url = $s -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else if strings.Contains $s "/" -}}
+      {{- $rel := replaceRE `^/+|/+$` "" $s -}}
+      {{- with resources.Get $rel -}}{{- $res = . -}}{{- else -}}{{- $url = relURL $rel -}}{{- end -}}
+    {{- else -}}
+      {{- with $.page -}}{{- with .Resources.GetMatch $s -}}{{- $res = . -}}{{- end -}}{{- end -}}
+      {{- if not $res -}}
+        {{- with resources.Get (printf "%s/%s" $folder $s) -}}{{- $res = . -}}{{- else -}}{{- warnf "Imagem %q não encontrada (bundle nem assets/%s/)" $s $folder -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "res" $res "url" $url) -}}

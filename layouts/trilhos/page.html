@@ -13,8 +13,18 @@
 */ -}}
 
 {{ define "head_extra" }}
-  <!-- Leaflet CSS: obrigatório para o mapa. -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+{{- /* hero: hero_image → capa (cover do front matter ou escolha estável) → imagem por omissão */ -}}
+{{- $src := .Params.hero_image -}}
+{{- if not $src -}}
+  {{- $cover := partial "cover.html" . -}}
+  {{- with $cover.img }}{{ $src = . }}{{ else with $cover.url }}{{ $src = . }}{{ end -}}
+{{- end -}}
+{{- if not $src }}{{ $src = site.Params.trilho_default_hero | default "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80" }}{{ end -}}
+{{ partial "hero-head.html" (dict "hero" $src "page" .) }}
+  <!-- Leaflet CSS: obrigatório para o mapa (cópia local, se existir; ver vendor.py) -->
+  <link rel="stylesheet" href="{{ partial "vendor.html" "leaflet.css" }}">
+  <!-- Sem JavaScript o ecrã de carregamento nunca desapareceria -->
+  <noscript><style>.page-loader{display:none}</style></noscript>
 {{ end }}
 
 {{ define "main" }}
@@ -24,16 +34,25 @@
 {{- $gpx := "" -}}
 {{- with .Resources.Match "*.gpx" }}{{ $gpx = index . 0 }}{{ end -}}
 
-{{- /* Imagem do hero */ -}}
-{{- $heroURL := "" -}}
-{{- with .Params.hero_image }}{{ $heroURL = partial "image-url.html" (dict "src" . "width" 1920 "page" $) }}{{ end -}}
-{{- if not $heroURL -}}
-  {{- $cover := partial "cover.html" . -}}
-  {{- with $cover.img }}{{ $heroURL = partial "image-url.html" (dict "src" . "width" 1920) }}
-  {{- else with $cover.url }}{{ $heroURL = . }}{{ end -}}
+{{- /* Estatísticas e traçado calculados antes do build (gpx_stats.py → data/gpx/<slug>.json). Com o perfil
+       incluído, a página já não descarrega nem lê o GPX: os valores vêm escritos no HTML e os dados do
+       mapa e do gráfico vão em linha, em <script id="track-data">. Sem perfil (JSON antigo), o trilho.js
+       volta a ler o GPX. */ -}}
+{{- $stats := partial "gpx-stats.html" . -}}
+{{- $inline := false -}}
+{{- $dist := "—" -}}
+{{- $gain := "—" -}}
+{{- $loss := "—" -}}
+{{- $dur := "—" -}}
+{{- $points := "—" -}}
+{{- with $stats -}}
+  {{- if isset . "profile" }}{{ $inline = true }}{{ end -}}
+  {{- if isset . "distance_km" }}{{ $dist = printf "%s km" (replace (printf "%.2f" .distance_km) "." ",") }}{{ end -}}
+  {{- if isset . "elevation_gain_m" }}{{ $gain = printf "%d m" (int .elevation_gain_m) }}{{ end -}}
+  {{- if isset . "elevation_loss_m" }}{{ $loss = printf "%d m" (int .elevation_loss_m) }}{{ end -}}
+  {{- if isset . "duration_formatted" }}{{ $dur = .duration_formatted }}{{ else }}{{ $dur = "N/A" }}{{ end -}}
+  {{- if isset . "point_count" }}{{ $points = replaceRE `^(\d+)(\d{3})$` "${1}\u00a0${2}" (printf "%d" (int .point_count)) }}{{ end -}}
 {{- end -}}
-{{- if not $heroURL }}{{ $heroURL = site.Params.trilho_default_hero | default "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=80" }}{{ end -}}
-{{- $heroURL = replace $heroURL "'" "%27" -}}
 
 {{- $text := .RawContent | strings.TrimSpace -}}
 
@@ -44,7 +63,7 @@
 </div>
 
 <!-- HERO -->
-<header class="hero" style="{{ printf "--hero-image:url('%s')" $heroURL | safeCSS }}">
+<header class="hero">
   <div class="hero-content">
     <h1>{{ .Title }}</h1>
     {{ with .Description }}<p>{{ . }}</p>{{ end }}
@@ -86,12 +105,16 @@
 
         <aside class="panel stats-card" aria-label="Estatísticas do trilho">
           <h3 class="panel-title">Estatísticas</h3>
-          <div class="trail-stat"><span class="trail-stat-label">Distância total</span><strong class="trail-stat-value" id="distance">—</strong></div>
-          <div class="trail-stat"><span class="trail-stat-label">Desnível positivo</span><strong class="trail-stat-value" id="elevationGain">—</strong></div>
-          <div class="trail-stat"><span class="trail-stat-label">Desnível negativo</span><strong class="trail-stat-value" id="elevationLoss">—</strong></div>
-          <div class="trail-stat"><span class="trail-stat-label">Duração</span><strong class="trail-stat-value" id="duration">—</strong></div>
-          <div class="trail-stat"><span class="trail-stat-label">Pontos GPX</span><strong class="trail-stat-value" id="points">—</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Distância total</span><strong class="trail-stat-value" id="distance">{{ $dist }}</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Desnível positivo</span><strong class="trail-stat-value" id="elevationGain">{{ $gain }}</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Desnível negativo</span><strong class="trail-stat-value" id="elevationLoss">{{ $loss }}</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Duração</span><strong class="trail-stat-value" id="duration">{{ $dur }}</strong></div>
+          <div class="trail-stat"><span class="trail-stat-label">Pontos GPX</span><strong class="trail-stat-value" id="points">{{ $points }}</strong></div>
+          {{- if $inline }}
+          <div class="trail-status is-ok" id="status" role="status">✓ Dados carregados</div>
+          {{- else }}
           <div class="trail-status" id="status" role="status"><span class="spinner spinner--small"></span> A carregar dados...</div>
+          {{- end }}
           {{- with $gpx }}
           <a class="button download-gpx" href="{{ .RelPermalink }}" download="{{ $.File.ContentBaseName }}.gpx">Descarregar GPX</a>
           {{- end }}
@@ -99,6 +122,11 @@
       </div>
     </div>
   </section>
+
+  {{- if $inline }}
+  <!-- Traçado simplificado e perfil de altitude (gpx_stats.py): lidos por trilho.js em vez do GPX -->
+  <script type="application/json" id="track-data">{{ $stats | jsonify | safeJS }}</script>
+  {{- end }}
 
   {{- if $photos }}
   <!-- GALERIA (gerada pelo Hugo a partir das imagens do bundle, por ordem de captura) -->
@@ -157,9 +185,10 @@
 {{ end }}
 
 {{ define "scripts" }}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-  <script src="{{ "assets/js/map-layers.js" | relURL }}"></script>  <!-- camadas de mosaicos, partilhadas com o mapa global -->
-  <script src="{{ "assets/js/site.js" | relURL }}"></script>  <!-- partilhado: navegação e "voltar ao topo" -->
-  <script src="{{ "assets/js/trilho.js" | relURL }}"></script>  <!-- específico dos trilhos -->
+  <script src="{{ partial "vendor.html" "chart.js" }}"></script>
+  <script src="{{ partial "vendor.html" "leaflet.js" }}"></script>
+  {{- /* map-layers: camadas de mosaicos (partilhadas com o mapa global); site: navegação e "voltar ao topo"; trilho: específico dos trilhos */}}
+  {{- range slice "js/map-layers.js" "js/site.js" "js/trilho.js" }}
+  {{ with partial "asset.html" . }}<script src="{{ .RelPermalink }}"></script>{{ end }}
+  {{- end }}
 {{ end }}

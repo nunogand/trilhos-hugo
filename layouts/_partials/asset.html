@@ -1,0 +1,11 @@
+{{- /*
+  CSS/JS próprio, de assets/ (ex.: "css/trilhos.css", "js/site.js").
+  Em produção (hugo build) minifica e acrescenta o hash ao nome (…/trilhos.3f2a….css), o que permite
+  cache "para sempre" no browser sem nunca servir uma versão desatualizada. Em desenvolvimento
+  (hugo server) devolve o ficheiro tal como está, para depurar.
+  Contexto: o caminho dentro de assets/. Devolve: o recurso (usar .RelPermalink).
+*/ -}}
+{{- $r := resources.Get . -}}
+{{- if not $r }}{{ errorf "asset.html: não existe assets/%s" . }}{{ end -}}
+{{- if hugo.IsProduction }}{{ $r = $r | minify | fingerprint }}{{ end -}}
+{{- return $r -}}

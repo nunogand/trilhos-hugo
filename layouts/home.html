@@ -21,7 +21,7 @@
 
 {{ range site.Params.preload_fonts }}<link rel="preload" href="{{ . | relURL }}" as="font" type="font/woff2" crossorigin>
 {{ end }}
-<link rel="stylesheet" href="{{ "assets/css/entrada.css" | relURL }}">
+{{ with partial "asset.html" "css/entrada.css" }}<link rel="stylesheet" href="{{ .RelPermalink }}">{{ end }}
 
 {{- /*
   Temporização do slideshow calculada para o nº real de imagens (as percentagens dos

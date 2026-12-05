@@ -26,8 +26,15 @@ markup:
 
 # Imagens: qualidade por omissão do processamento nativo
 imaging:
-  quality: 80
   resampleFilter: Lanczos
+  jpeg:
+    quality: 80
+  webp:
+    quality: 75
+    hint: photo
+  avif:
+    quality: 65
+    hint: photo
 
 params:
   name: "Trilhos: um diário fotográfico"

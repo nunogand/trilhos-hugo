@@ -1,43 +1,17 @@
 {{- /*
-  Converte um valor de front matter (ou um recurso) num URL de imagem. Contexto: dict com
-    src    URL completo | "pasta/ficheiro.jpg" (desde assets/) | "ficheiro.jpg" | recurso de imagem
-    width  largura máxima para as imagens locais (por omissão 1920); são convertidas para WebP
+  Converte um valor de front matter (ou um recurso) num URL de imagem WebP. Contexto: dict com
+    src    ver image-source.html (inclui URLs remotos, descarregados no build)
+    width  largura máxima (por omissão 1920); só reduz, nunca amplia
     page   (opcional) página cujo bundle é pesquisado primeiro para nomes de ficheiro simples
-  Nomes simples (sem "/") procuram-se no bundle da página e depois em assets/<params.trilhos.front.folder>/.
   Devolve: URL (texto), ou "" se não for possível resolver.
 */ -}}
-{{- $src := .src -}}
 {{- $w := .width | default 1920 -}}
-{{- $conf := site.Params.trilhos.front | default (dict) -}}
-{{- $folder := replaceRE `^/+|/+$` "" ($conf.folder | default "front") -}}
-{{- $res := "" -}}
-{{- $url := "" -}}
-{{- if $src -}}
-  {{- if reflect.IsImageResourceProcessable $src -}}
-    {{- $res = $src -}}
-  {{- else -}}
-    {{- $s := $src | string | strings.TrimSpace -}}
-    {{- if strings.Contains $s "://" -}}
-      {{- $url = $s -}}
-    {{- else if strings.Contains $s "/" -}}
-      {{- $rel := replaceRE `^/+|/+$` "" $s -}}
-      {{- with resources.Get $rel -}}{{- $res = . -}}{{- else -}}{{- $url = relURL $rel -}}{{- end -}}
-    {{- else -}}
-      {{- with $.page -}}{{- with .Resources.GetMatch $s -}}{{- $res = . -}}{{- end -}}{{- end -}}
-      {{- if not $res -}}
-        {{- with resources.Get (printf "%s/%s" $folder $s) -}}{{- $res = . -}}{{- else -}}{{- warnf "Imagem %q não encontrada (bundle nem assets/%s/)" $s $folder -}}{{- end -}}
-      {{- end -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-{{- if $res -}}
-  {{- if reflect.IsImageResourceProcessable $res -}}
-    {{- /* EXIF: endireita a imagem; depois só reduz (nunca amplia) e converte sempre para WebP */ -}}
-    {{- $res = $res.Filter images.AutoOrient -}}
-    {{- $spec := cond (gt $res.Width $w) (printf "resize %dx webp" $w) "webp" -}}
-    {{- with $res.Process $spec }}{{ $url = .RelPermalink }}{{ end -}}
-  {{- else -}}
-    {{- $url = $res.RelPermalink -}}
-  {{- end -}}
+{{- $r := partial "image-source.html" . -}}
+{{- $url := $r.url -}}
+{{- with $r.res -}}
+  {{- /* EXIF: endireita a imagem; depois só reduz (nunca amplia) e converte sempre para WebP */ -}}
+  {{- $img := .Filter images.AutoOrient -}}
+  {{- $spec := cond (gt $img.Width $w) (printf "resize %dx webp" $w) "webp" -}}
+  {{- with $img.Process $spec }}{{ $url = .RelPermalink }}{{ end -}}
 {{- end -}}
 {{- return $url -}}

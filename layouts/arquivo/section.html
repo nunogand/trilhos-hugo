@@ -4,11 +4,13 @@
   - As etiquetas vêm do campo indicado em "filter_field" (por omissão, "places").
   - Cada cartão leva data-tags="slug1 slug2" (ver _partials/card-post.html); os botões usam o mesmo urlize.
 */ -}}
+{{ define "head_extra" }}
+{{ partial "hero-head.html" (dict "hero" .Params.hero_image "section" .Params.section_image "page" .) }}
+{{ end }}
+
 {{ define "main" }}
 {{- $facet := .Params.filter_field | default "places" -}}
 {{- $posts := (where site.RegularPages "Section" "trilhos").ByDate.Reverse -}}
-{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
-{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
 
 {{- $labels := slice -}}
 {{- range $posts -}}
@@ -16,7 +18,7 @@
 {{- end -}}
 {{- $labels = $labels | uniq | sort -}}
 
-<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+<header class="hero">
   <div class="hero-content">
     <h1>{{ .Params.hero_title | default .Title }}</h1>
     {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
@@ -24,7 +26,7 @@
   </div>
 </header>
 
-<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+<main id="conteudo" class="section section--photo">
   <div class="container">
     <div class="section-header">
       <h2>Percursos disponíveis</h2>
@@ -65,5 +67,5 @@
   </div>
 </main>
 
-<script src="{{ "assets/js/filter.js" | relURL }}" defer></script>
+{{ with partial "asset.html" "js/filter.js" }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
 {{ end }}

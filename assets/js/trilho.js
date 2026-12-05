@@ -7,6 +7,7 @@
  *         data-photo-offset="0">                                     (minutos a somar à hora EXIF das fotografias)
  *   <button class="gallery-item" data-srcset="..." data-caption="..."
  *           data-taken="1561104843" data-lat="41.1" data-lon="-8.3">   (uma por fotografia; data-* opcionais)
+ *   <script type="application/json" id="track-data">...</script>      (traçado e perfil, ver "DADOS EM LINHA")
  */
 const trailRoot = document.getElementById("conteudo");
 const GPX_URL = trailRoot.dataset.gpx || "";
@@ -106,21 +107,26 @@ function removeMapMarker() { if (elevationMarker) { map.removeLayer(elevationMar
 /**
  * FOTOGRAFIAS NO MAPA
  * Cada botão da galeria pode trazer a posição (data-lat/data-lon, do GPS da câmara) ou o instante da captura
- * (data-taken, segundos Unix). Sem GPS, a fotografia é colocada no ponto do GPX mais próximo desse instante,
- * somado o desvio data-photo-offset. Fotografias fora do intervalo do GPX (com uma folga) não são colocadas.
+ * (data-taken, segundos Unix). Sem GPS, a fotografia é colocada na posição do percurso nesse instante (interpolada
+ * entre os dois pontos vizinhos), somado o desvio data-photo-offset. Fotografias fora do intervalo do percurso
+ * (com uma folga) não são colocadas.
  * Fotografias muito próximas partilham um marcador, que mostra quantas são; clicar abre a lightbox na 1.ª.
  */
 const PHOTO_MATCH_TOLERANCE_MS = 10 * 60 * 1000;
 const PHOTO_CLUSTER_METERS = 25;
 const CAMERA_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
 
-// timed: pontos com instante, por ordem crescente; t: instante da fotografia (ms)
-function nearestTrackPoint(timed, t) {
-  if (!timed.length || t < timed[0].tMs - PHOTO_MATCH_TOLERANCE_MS || t > timed[timed.length - 1].tMs + PHOTO_MATCH_TOLERANCE_MS) return null;
-  let lo = 0, hi = timed.length - 1;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (timed[mid].tMs < t) lo = mid + 1; else hi = mid; }
-  const after = timed[lo], before = timed[Math.max(0, lo - 1)];
-  return Math.abs(before.tMs - t) <= Math.abs(after.tMs - t) ? before : after;
+// timed: pontos com instante, por ordem crescente; t: instante da fotografia (ms) → { lat, lon } ou null
+function positionAtTime(timed, t) {
+  const n = timed.length;
+  if (!n || t < timed[0].tMs - PHOTO_MATCH_TOLERANCE_MS || t > timed[n - 1].tMs + PHOTO_MATCH_TOLERANCE_MS) return null;
+  if (t <= timed[0].tMs) return timed[0];
+  if (t >= timed[n - 1].tMs) return timed[n - 1];
+  let lo = 0, hi = n - 1;                                   // timed[lo].tMs <= t < timed[hi].tMs
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (timed[mid].tMs <= t) lo = mid; else hi = mid; }
+  const a = timed[lo], b = timed[hi];
+  const f = b.tMs === a.tMs ? 0 : (t - a.tMs) / (b.tMs - a.tMs);
+  return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
 }
 
 // photos: [{ index, lat, lon }] → [{ lat, lon, items: [index, ...] }]
@@ -141,7 +147,7 @@ function addPhotoMarkers() {
     const lat = parseFloat(btn.dataset.lat), lon = parseFloat(btn.dataset.lon);
     if (Number.isFinite(lat) && Number.isFinite(lon)) { placed.push({ index, lat, lon }); return; }
     if (!btn.dataset.taken) return;
-    const point = nearestTrackPoint(timed, Number(btn.dataset.taken) * 1000 + PHOTO_OFFSET_MS);
+    const point = positionAtTime(timed, Number(btn.dataset.taken) * 1000 + PHOTO_OFFSET_MS);
     if (point) placed.push({ index, lat: point.lat, lon: point.lon });
   });
   if (!placed.length) return;
@@ -157,6 +163,49 @@ function addPhotoMarkers() {
   layer.addTo(map);
   layersControl.addOverlay(layer, "Fotografias");
   console.info(`Mapa: ${placed.length} de ${document.querySelectorAll(".gallery-item").length} fotografias colocadas.`);
+}
+
+/**
+ * DADOS EM LINHA
+ * Se a página trouxer <script type="application/json" id="track-data"> (o data/gpx/<slug>.json do trilho, gerado
+ * por gpx_stats.py), o mapa, o gráfico e as fotografias usam esses dados e o GPX nem chega a ser descarregado
+ * (≈ 15 KB em vez de centenas). As estatísticas e o estado já vêm escritos no HTML pelo Hugo. Campos usados:
+ *   track:      [[[lat, lon], ...], ...]                                    segmentos simplificados
+ *   profile:    [[distância m, altitude m, lat, lon, segundos], ...]        altitude e segundos podem ser null
+ *   started_at: "2020-06-21T08:13:35Z"                                      origem dos segundos
+ * Sem estes dados (JSON gerado antes desta funcionalidade), usa-se o GPX (loadGPX).
+ */
+function readInlineTrack() {
+  const el = document.getElementById("track-data");
+  if (!el) return null;
+  try {
+    const d = JSON.parse(el.textContent);
+    const valid = d && Array.isArray(d.track) && d.track.some(seg => seg.length > 1) && Array.isArray(d.profile) && d.profile.length > 1;
+    return valid ? d : null;
+  } catch (err) {
+    console.warn("track-data inválido; a usar o GPX", err);
+    return null;
+  }
+}
+
+function loadInlineTrack(d) {
+  const segments = d.track.filter(seg => seg.length > 1);
+  segments.forEach(seg => L.polyline(seg, { color: "#2f7d3b", weight: 4, opacity: 0.9, lineJoin: "round" }).addTo(map));
+  const firstSegment = segments[0], lastSegment = segments[segments.length - 1];
+  L.marker(firstSegment[0], { icon: createIcon('#3f7d46') }).addTo(map).bindPopup("Início");
+  L.marker(lastSegment[lastSegment.length - 1], { icon: createIcon('#1f3d2b') }).addTo(map).bindPopup("Fim");
+  map.fitBounds(L.polyline(segments.flat()).getBounds(), { padding: [40, 40] });
+
+  const t0 = Date.parse(d.started_at || "");
+  trackPoints = d.profile.map(([dist, ele, lat, lon, t]) => ({
+    lat, lon, elevation: ele, distanceFromStart: dist,
+    tMs: t != null && Number.isFinite(t0) ? t0 + t * 1000 : NaN
+  }));
+  addPhotoMarkers();
+
+  const eData = trackPoints.filter(p => Number.isFinite(p.elevation)).map(p => ({ distanceKm: p.distanceFromStart / 1000, elevation: p.elevation }));
+  if (eData.length > 1) renderElevationChart(eData);
+  hideLoader();
 }
 
 async function loadGPX() {
@@ -306,4 +355,10 @@ document.getElementById('pip-chart-container').addEventListener('mousedown', e =
 document.getElementById('pip-chart-container').addEventListener('touchstart', e => e.stopPropagation(), {passive: false});
 
 const lightbox = initLightbox();
-loadGPX();
+const inlineTrack = readInlineTrack();
+if (inlineTrack) {
+  try { loadInlineTrack(inlineTrack); }
+  catch (err) { console.error(err); setStatus("error", `Erro: ${err.message}`); hideLoader(); }
+} else {
+  loadGPX();
+}

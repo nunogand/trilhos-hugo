@@ -17,7 +17,7 @@
 {{- end }}
 
 {{- block "scripts" . }}
-  <script src="{{ "assets/js/site.js" | relURL }}" defer></script>
+  {{ with partial "asset.html" "js/site.js" }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
 {{- end }}
 </body>
 </html>

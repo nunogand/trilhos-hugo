@@ -1,0 +1,15 @@
+{{- /*
+  URL de uma biblioteca de terceiros. Se existir a cópia local (static/assets/vendor/…, descarregada por
+  vendor.py), usa-a: sem pedidos a outros domínios, sem dependência de uma CDN e com cache longa. Se ainda
+  não existir, usa a CDN, e o site funciona na mesma. Contexto: o nome ("leaflet.css", "leaflet.js", "chart.js").
+*/ -}}
+{{- $libs := dict
+  "leaflet.css" (dict "local" "assets/vendor/leaflet-1.9.4/leaflet.css" "cdn" "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css")
+  "leaflet.js" (dict "local" "assets/vendor/leaflet-1.9.4/leaflet.js" "cdn" "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js")
+  "chart.js" (dict "local" "assets/vendor/chartjs-4.4.1/chart.umd.min.js" "cdn" "https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js")
+-}}
+{{- $lib := index $libs . -}}
+{{- if not $lib }}{{ errorf "vendor.html: biblioteca desconhecida %q" . }}{{ end -}}
+{{- $url := $lib.cdn -}}
+{{- if os.FileExists (printf "static/%s" $lib.local) }}{{ $url = relURL $lib.local }}{{ end -}}
+{{- return $url -}}

@@ -22,7 +22,10 @@ Regras:
   - arredondamentos "meio para longe de zero" (90,5 → 91), e não o arredondamento ao par do
     round() do Python (90,5 → 90);
   - "track": traçado simplificado (Douglas–Peucker, no máximo ~500 pontos, coordenadas com 5 casas
-    decimais) para o mapa global; uma lista de segmentos, cada um uma lista de [lat, lon].
+    decimais) para os mapas; uma lista de segmentos, cada um uma lista de [lat, lon];
+  - "profile": ~300 amostras igualmente espaçadas em distância, [distância m, altitude m, lat, lon, segundos
+    desde started_at], para o gráfico de altitude e para colocar as fotografias no mapa. Com "track" e as
+    estatísticas, a página do trilho já não precisa de descarregar nem de ler o GPX.
 
 As chaves sem valor (por exemplo, GPX sem altitudes ou sem tempos) são OMITIDAS do JSON
 (não ficam a null), para que os templates possam usar `isset`.
@@ -30,6 +33,7 @@ As chaves sem valor (por exemplo, GPX sem altitudes ou sem tempos) são OMITIDAS
 Só usa a biblioteca padrão (Python 3.8+).
 """
 import argparse
+import bisect
 import json
 import math
 import re
@@ -44,6 +48,9 @@ EARTH_RADIUS_METERS = 6_371_000.0
 # Traçado simplificado para o mapa global (campo "track")
 TRACK_MAX_POINTS = 500
 TRACK_TOLERANCES_METERS = (8, 12, 20, 35, 60, 100, 200)   # tolerâncias tentadas, da mais fina à mais grosseira
+
+# Perfil de altitude / posição ao longo do percurso (campo "profile")
+PROFILE_POINTS = 300
 
 MONTH_NAMES_PT = [
     "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -246,6 +253,55 @@ def simplified_track(segments, max_points=TRACK_MAX_POINTS):
     return [s[::step] if s[::step][-1] == s[-1] else s[::step] + [s[-1]] for s in result]
 
 
+def build_profile(segments, started_at, n=PROFILE_POINTS):
+    """Amostras do percurso igualmente espaçadas em distância: [distância m, altitude m, lat, lon, segundos].
+
+    Cada amostra é um ponto real do GPX (o mais próximo da distância pretendida). A distância acumula-se só
+    dentro dos segmentos (o salto entre segmentos não conta), como no cálculo da distância total. A altitude
+    em falta num ponto repete a última conhecida; sem altitude conhecida fica null. Os segundos contam-se
+    desde started_at e ficam null nos pontos sem instante.
+    """
+    flat, cumulative, elevation, total = [], [], [], 0.0
+    known = None
+    for segment in segments:
+        previous = None
+        for point in segment:
+            if previous is not None:
+                total += haversine_distance(previous, point)
+            if point["elevation"] is not None:
+                known = point["elevation"]
+            flat.append(point)
+            cumulative.append(total)
+            elevation.append(known)
+            previous = point
+    if len(flat) < 2 or total <= 0:
+        return []
+
+    base = started_at.replace(microsecond=0) if started_at else None
+    count = min(n, len(flat))
+    rows, last = [], -1
+    for k in range(count):
+        target = total * k / (count - 1)
+        j = min(bisect.bisect_left(cumulative, target), len(flat) - 1)
+        if j > 0 and abs(cumulative[j - 1] - target) <= abs(cumulative[j] - target):
+            j -= 1
+        if j == last:
+            continue
+        last = j
+        point = flat[j]
+        seconds = None
+        if base is not None and point["time"] is not None:
+            seconds = round_half_away((point["time"] - base).total_seconds())
+        rows.append([
+            round_half_away(cumulative[j]),
+            None if elevation[j] is None else round_half_away(elevation[j]),
+            round(point["latitude"], 5),
+            round(point["longitude"], 5),
+            seconds,
+        ])
+    return rows
+
+
 def pairs(segment):
     return zip(segment, segment[1:])
 
@@ -322,6 +378,7 @@ def calculate_stats(path):
         "point_count": point_count,
         "segment_count": len(segments),
         "track": simplified_track(segments),
+        "profile": build_profile(segments, started_at),
     }
     return {k: v for k, v in stats.items() if v is not None}
 
@@ -351,12 +408,14 @@ def find_gpx(bundle):
 
 
 def render_json(stats):
-    """JSON legível: os valores simples com indentação e cada segmento do traçado numa só linha."""
-    scalars = {k: v for k, v in stats.items() if k != "track"}
+    """JSON legível: os valores simples com indentação; cada segmento do traçado e cada amostra do perfil numa só linha."""
+    long_keys = ("track", "profile")
+    scalars = {k: v for k, v in stats.items() if k not in long_keys}
     text = json.dumps(scalars, ensure_ascii=False, indent=2)
-    if "track" in stats:
-        segments = ",\n    ".join(json.dumps(s, separators=(",", ":")) for s in stats["track"])
-        text = text[:-2] + ',\n  "track": [\n    ' + segments + "\n  ]\n}"
+    for key in long_keys:
+        if key in stats:
+            rows = ",\n    ".join(json.dumps(row, separators=(",", ":")) for row in stats[key])
+            text = text[:-2] + f',\n  "{key}": [\n    ' + rows + "\n  ]\n}"
     return text + "\n"
 
 

@@ -1,0 +1,50 @@
+{{- /*
+  Imagens de fundo responsivas do hero e da secção com fotografia (<head>). Contexto: dict com
+    hero     imagem do hero (ver image-source.html), ou ""
+    section  imagem da secção com fotografia, ou ""
+    page     (opcional) página, para nomes de ficheiro do bundle
+  O CSS (trilhos.css) lê as variáveis --hero-image e --section-image. Em vez de um style inline com uma só
+  imagem de 1920 px, define-se aqui a versão certa para cada largura de ecrã, e o hero (a imagem que
+  conta para o tempo de carregamento percebido) é pré-carregado já no <head>, só a versão do ecrã atual.
+*/ -}}
+{{- $minW := slice 0 769 1281 -}}
+{{- $rules := slice -}}
+{{- $links := slice -}}
+
+{{- /* o hero: variáveis + pré-carregamento */ -}}
+{{- $hero := partial "hero-variants.html" (dict "src" .hero "page" .page "widths" (slice 960 1440 1920)) -}}
+{{- $n := len $hero -}}
+{{- range $i, $v := $hero -}}
+  {{- $lo := index $minW $i -}}
+  {{- $hi := 0 -}}
+  {{- if lt (add $i 1) $n }}{{ $hi = sub (index $minW (add $i 1)) 1 }}{{ end -}}
+  {{- $media := "" -}}
+  {{- if and $lo $hi }}{{ $media = printf "(min-width: %dpx) and (max-width: %dpx)" $lo $hi }}
+  {{- else if $hi }}{{ $media = printf "(max-width: %dpx)" $hi }}
+  {{- else if $lo }}{{ $media = printf "(min-width: %dpx)" $lo }}{{ end -}}
+  {{- $u := replace (replace $v.url "'" "%27") "\"" "%22" -}}
+  {{- $decl := printf ".hero{--hero-image:url('%s')}" $u -}}
+  {{- if $lo }}{{ $decl = printf "@media (min-width:%dpx){%s}" $lo $decl }}{{ end -}}
+  {{- $rules = $rules | append $decl -}}
+  {{- $link := printf `<link rel="preload" as="image" href="%s" fetchpriority="high"` $u -}}
+  {{- if $v.w }}{{ $link = printf `%s type="image/webp"` $link }}{{ end -}}
+  {{- if $media }}{{ $link = printf `%s media="%s"` $link $media }}{{ end -}}
+  {{- $links = $links | append (printf "%s>" $link) -}}
+{{- end -}}
+
+{{- /* a secção com fotografia: só variáveis (fica fora do ecrã inicial, não se pré-carrega) */ -}}
+{{- $section := partial "hero-variants.html" (dict "src" .section "page" .page "widths" (slice 800 1280 1600)) -}}
+{{- range $i, $v := $section -}}
+  {{- $lo := index $minW $i -}}
+  {{- $u := replace (replace $v.url "'" "%27") "\"" "%22" -}}
+  {{- $decl := printf ".section--photo{--section-image:url('%s')}" $u -}}
+  {{- if $lo }}{{ $decl = printf "@media (min-width:%dpx){%s}" $lo $decl }}{{ end -}}
+  {{- $rules = $rules | append $decl -}}
+{{- end -}}
+
+{{- range $links }}
+{{ . | safeHTML }}
+{{- end }}
+{{- if $rules }}
+<style>{{ delimit $rules "" | safeCSS }}</style>
+{{- end }}

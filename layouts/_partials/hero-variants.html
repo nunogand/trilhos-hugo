@@ -1,0 +1,11 @@
+{{- /* Versões responsivas (WebP) de uma imagem de fundo. Contexto: dict com src ver image-source.html page (opcional)
+ver image-source.html widths larguras pretendidas, por ordem crescente (por omissão 960, 1440, 1920) Nunca amplia: só
+gera as larguras ≤ largura da imagem (ou uma só, com a largura original). Devolve: lista de dicts { url, w } por ordem
+crescente de largura; num URL externo sem recurso, uma lista com um só item e w = 0; "" lista vazia se não houver
+imagem. */ -}} {{- $r := partial "image-source.html" (dict "src" .src "page" .page) -}} {{- $out := slice -}} {{- with
+$r.res -}} {{- $img := .Filter images.AutoOrient -}} {{- $ws := slice -}} {{- range ($.widths | default (slice 960 1440
+1920)) }}{{ if le . $img.Width }}{{ $ws = $ws | append . }}{{ end }}{{ end -}} {{- if not $ws }}{{ $ws = slice
+$img.Width }}{{ end -}} {{- range $ws -}} {{- $v := $img.Process (printf "resize %dx webp" .) -}} {{- $out = $out |
+append (dict "url" $v.RelPermalink "w" $v.Width) -}} {{- end -}} {{- else -}} {{- /* sem recurso: só um URL externo que
+não foi possível descarregar */ -}} {{- if $r.url }}{{ $out = slice (dict "url" $r.url "w" 0) }}{{ end -}} {{- end -}}
+{{- return $out -}}

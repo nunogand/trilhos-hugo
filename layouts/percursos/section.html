@@ -3,13 +3,15 @@
   Paginação nativa do Hugo (pagination.pagerSize em hugo.yaml), URLs /percursos/page/2/.
   O assets/js/infinite-scroll.js lê "#post-cards > .post-card" e "#load-more" — não mudar a marcação.
 */ -}}
+{{ define "head_extra" }}
+{{ partial "hero-head.html" (dict "hero" .Params.hero_image "section" .Params.section_image "page" .) }}
+{{ end }}
+
 {{ define "main" }}
-{{- $hero := partial "image-url.html" (dict "src" .Params.hero_image "width" 1920) -}}
-{{- $bg := partial "image-url.html" (dict "src" .Params.section_image "width" 1600) -}}
 {{- $posts := where site.RegularPages "Section" "trilhos" -}}
 {{- $pager := .Paginate $posts.ByDate.Reverse -}}
 
-<header class="hero"{{ with $hero }} style="{{ printf "--hero-image:url('%s')" . | safeCSS }}"{{ end }}>
+<header class="hero">
   <div class="hero-content">
     <h1>{{ .Params.hero_title | default .Title }}</h1>
     {{ with .Params.hero_text }}<p>{{ . }}</p>{{ end }}
@@ -17,7 +19,7 @@
   </div>
 </header>
 
-<main id="conteudo" class="section section--photo"{{ with $bg }} style="{{ printf "--section-image:url('%s')" . | safeCSS }}"{{ end }}>
+<main id="conteudo" class="section section--photo">
   <div class="container">
     <div class="section-header">
       <h2>Últimas publicações</h2>
@@ -42,5 +44,5 @@
   </div>
 </main>
 
-<script src="{{ "assets/js/infinite-scroll.js" | relURL }}" defer></script>
+{{ with partial "asset.html" "js/infinite-scroll.js" }}<script src="{{ .RelPermalink }}" defer></script>{{ end }}
 {{ end }}

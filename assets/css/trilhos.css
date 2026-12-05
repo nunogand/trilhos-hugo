@@ -27,6 +27,12 @@
 
 /* 1. TOKENS
    ========================================================================== */
+/* Abel só existe no peso 400. Servida pelo próprio site (e pré-carregada em head.html). */
+@font-face {
+  font-family: "Abel"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/assets/fonts/abel-v18-latin-regular.woff2") format("woff2");
+}
+
 :root {
   /* Tipografia */
   --font-display: "Abel", sans-serif;
@@ -201,7 +207,8 @@ body.menu-open .navbar--overlay .mobile-toggle span { background: var(--ink); }
 
 
 /* 5. HERO
-   A imagem é definida por página: <header class="hero" style="--hero-image:url(...)">
+   A imagem é definida por página, em <head>, por layouts/_partials/hero-head.html: --hero-image (hero)
+   e --section-image (.section--photo), com uma versão para cada largura de ecrã.
    ========================================================================== */
 .hero {
   position: relative; min-height: 60vh; margin-top: var(--nav-height);
@@ -683,7 +690,6 @@ footer p { margin: 0; }
   .trail-nav-next { text-align: left; }
   .map-card--global { height: 400px; min-height: 400px; }
 }
-
 
 /* 18. PÁGINA 404 — O TRILHO QUE SE PERDE
    Um mapa com um traçado inventado que não chega a lado nenhum, e a saída para os

@@ -23,9 +23,11 @@ O site foi migrado de **Jekyll** para **Hugo**. Este documento explica como se t
 - **Python 3.8+** para o script de estatísticas dos GPX (`gpx_stats.py`, só usa a biblioteca padrão).
 
 ```bash
-python gpx_stats.py          # 1.º: gera data/gpx/*.json (estatísticas dos GPX) — ver §4, fase 4
+python gpx_stats.py          # 1.º: gera data/gpx/*.json (estatísticas, traçado e perfil dos GPX) — ver §4, fase 4
+python vendor.py             # 1 vez: copia Leaflet, Chart.js e a fonte Inter para static/assets/vendor/ (ver "Desempenho")
+python -m unittest discover -p "test_*.py"   # testes do gpx_stats.py (opcional)
 hugo server                  # desenvolvimento, com recarregamento (http://localhost:1313)
-hugo build --minify          # produção → public/
+hugo build --minify          # produção → public/ (CSS/JS minificados e com hash no nome)
 hugo build --logLevel info   # mostra avisos de funcionalidades descontinuadas
 ```
 
@@ -36,11 +38,14 @@ A primeira compilação demora mais: o Hugo gera as versões redimensionadas (We
 ```
 hugo.yaml                  configuração (substitui _config.yml)
 archetypes/                modelos para "hugo new content"
-assets/front/              imagens do slideshow e da página "Sobre" (processadas pelo Hugo)
+assets/
+  css/ js/                 CSS e JS próprios (minificados e com hash em produção; ver "Desempenho")
+  front/                   imagens do slideshow e da página "Sobre" (processadas pelo Hugo)
 content/
   _index.md                página de entrada
   sobre.md                 página "Sobre" (o texto é o corpo do ficheiro)
   percursos/_index.md      lista paginada de percursos
+  mapa/_index.md           mapa global e totais
   arquivo/_index.md        arquivo com filtros por etiqueta
   trilhos/
     _index.md              agrupa os trilhos (não gera página própria)
@@ -56,12 +61,17 @@ layouts/
   home.html                página de entrada
   sobre.html               página "Sobre"
   404.html
+  rss.xml                  feed RSS (/index.xml): só os trilhos, com imagem e descrição
+  robots.txt               permite tudo e aponta para o sitemap
   percursos/section.html   lista paginada
   arquivo/section.html     arquivo com filtros
   trilhos/page.html        página de um trilho
   _partials/               cabeçalho, navegação, cartões, imagens, ...
-gpx_stats.py               estatísticas dos GPX → data/gpx/<slug>.json
-static/                    copiado tal como está: assets/{css,js,fonts,...}, favicons, manifest
+gpx_stats.py               estatísticas e traçado simplificado dos GPX → data/gpx/<slug>.json
+test_gpx_stats.py          testes do script anterior
+vendor.py                  copia as bibliotecas e a fonte de terceiros para static/assets/vendor/
+test_vendor.py             testes do script anterior
+static/                    copiado tal como está: assets/fonts/, assets/vendor/ (vendor.py), favicons, manifest
 ```
 
 ## 3. Como adicionar um trilho
@@ -80,6 +90,8 @@ description: "Resumo curto (aparece no cartão e no hero)."
 places: [Montanha, Rio]          # etiquetas do arquivo
 # cover: IMG_0001.jpg            # opcional: capa fixa. Sem isto, escolhe-se uma foto do bundle
 # hero_image: IMG_0002.jpg       # opcional: só para o hero (ficheiro do bundle, de assets/front/ ou URL)
+# share_image: IMG_0003.jpg      # opcional: imagem de partilha em redes sociais (por omissão, a capa)
+# photo_offset: 0                # opcional: minutos a somar à hora EXIF das fotografias (ver "Fotografias no mapa")
 # captions:                      # opcional: legenda por ficheiro
 #   IMG_0012.jpg: Ponte sobre o rio
 ---
@@ -91,6 +103,53 @@ Regras úteis:
 - Usa o 1.º `.gpx` por ordem alfabética. As fotografias aparecem na galeria por ordem de nome.
 - Os nomes de `captions` podem ter maiúsculas (`IMG_0012.jpg`): o Hugo converte as chaves do front matter para minúsculas e o template já trata disso.
 - O nome da pasta é o URL: `/trilhos/nome-do-trilho/`. Usa minúsculas, sem espaços nem acentos.
+
+### Partilha e SEO
+
+`_partials/seo.html` acrescenta a cada página (exceto à 404, que leva `noindex`) o link canónico, a ligação ao feed RSS, as etiquetas Open Graph (`og:*`) e as Twitter Cards (`summary_large_image` quando há imagem). A `meta description` continua em `head.html` e `home.html`.
+
+- **Imagem de partilha:** um JPEG de 1200×630, recortado e com a orientação EXIF corrigida, gerado pelo Hugo (`_partials/share-image.html`). Escolhe-se por esta ordem: `share_image` do front matter → capa do trilho → `params.share_image` de `hugo.yaml` → 1.ª imagem (por nome) de `assets/front/`.
+- **Descrição:** `description` do front matter; num trilho sem ela, um resumo calculado do GPX (*"Percurso de 28,15 km, 8h 12m, altitude máxima 1365 m."*); em último caso `params.description`. Nas redes sociais é cortada aos 200 caracteres.
+- **Trilhos:** `og:type` é `article`, com `article:published_time` e um `article:tag` por etiqueta de `places`.
+- **Twitter/X:** `params.twitter` (por exemplo `@nunogand`) vira `twitter:site`.
+- **Feed `/index.xml`:** só os 20 trilhos mais recentes, com a imagem e a descrição (`layouts/rss.xml`). Se apagares esse ficheiro, o Hugo volta ao feed por omissão, que inclui todas as páginas.
+- **`robots.txt`:** permite tudo e indica o `sitemap.xml` (gerado pelo Hugo).
+
+Todos estes URLs são absolutos e derivam do `baseURL` de `hugo.yaml`. Com o valor de exemplo (`https://example.com/`), as pré-visualizações apontam para `example.com`: define o domínio real antes de publicar.
+
+### Funcionalidades do diário
+
+**Galeria por data de captura.** As fotografias aparecem por ordem da data EXIF (as sem data ficam no fim, por nome), não pelo nome do ficheiro. Sem legenda própria (`captions`), a legenda da lightbox é a data e hora da captura (*21/06/2020, 09:14*), e o texto alternativo passa a *"Fotografia 3 de 25 — Parque da Lameira"*; com legenda própria, serve para ambos.
+
+**Fotografias no mapa.** Cada fotografia ganha um marcador (uma câmara) no mapa do trilho; clicar abre-a na lightbox. A posição vem, por esta ordem:
+1. do **GPS da câmara** (EXIF `GPSLatitude/GPSLongitude`), se existir;
+2. senão, do **ponto do GPX mais próximo da hora da captura**. Só são colocadas fotografias tiradas dentro do intervalo do GPX (com 10 minutos de folga).
+
+Fotografias a menos de 25 m umas das outras partilham um marcador com o número delas. A camada "Fotografias" liga-se e desliga-se no controlo de camadas do mapa.
+
+A hora EXIF é a hora local do relógio da câmara, sem fuso. O Hugo interpreta-a no `timeZone` de `hugo.yaml` (`Europe/Lisbon`) para a comparar com as horas (UTC) do GPX. Se o relógio da câmara estava desacertado ou noutro fuso, corrige com `photo_offset` no front matter do trilho, em minutos (por exemplo, `photo_offset: -60` se as fotografias aparecem uma hora adiantadas). O caption da lightbox mostra a hora EXIF tal como o Hugo a lê, o que ajuda a acertar o valor.
+
+**Descarregar GPX.** O cartão de estatísticas tem um botão com o GPX do trilho (o mesmo que desenha o mapa).
+
+**Percurso anterior/seguinte e relacionados.** No fim de cada trilho: ligações para o anterior e o seguinte (por data) e até 3 percursos relacionados, ordenados pelo número de etiquetas `places` em comum e, em empate, pelos mais recentes.
+
+**Mapa global (`/mapa/`).** Todos os percursos num só mapa, com uma cor por ano (a legenda liga e desliga cada ano), mais os totais (percursos, distância, desnível positivo, tempo, ponto mais alto, percurso mais longo), um resumo por ano e a lista de percursos. Os traçados vêm do campo `track` de `data/gpx/*.json`: o Hugo junta-os num único `data/tracks.<hash>.json` que o `mapa.js` carrega. Se os JSON forem anteriores a esta funcionalidade (sem `track`), corre `python gpx_stats.py`.
+
+**Filtros do arquivo no URL.** Já existiam: a seleção fica em `?etiquetas=rio,floresta`.
+
+### Desempenho
+
+**Hero responsivo.** O fundo do hero e da secção com fotografia já não é uma só imagem de 1920 px num `style` inline: `_partials/hero-head.html` gera, no `<head>`, uma versão WebP para cada largura de ecrã (hero 960/1440/1920 px, secção 800/1280/1600 px; nunca amplia) e **pré-carrega** só a do ecrã atual, com prioridade alta. O visual (gradiente, imagem fixa) não mudou: continua a ser CSS.
+
+**Imagens remotas.** Um `hero_image` ou `section_image` que seja um URL (por exemplo, Picsum ou Unsplash) é descarregado no build, tratado como uma imagem local e servido pelo próprio site, em vez de o browser ir buscá-lo a outro domínio (e, no Picsum, seguir um redireccionamento). Se o download falhar, o Hugo avisa e usa o URL original. Fica em cache; para forçar um novo download, apaga a cache do Hugo.
+
+**CSS e JS próprios** estão em `assets/css/` e `assets/js/`. Em produção (`hugo build`) são minificados e ganham o hash no nome (`/css/trilhos.3f2a….css`), o que permite configurar no servidor cache de um ano (`Cache-Control: public, max-age=31536000, immutable`) sem nunca servir uma versão desatualizada. Em `hugo server` não se minifica, para depurar. As ligações vêm de `_partials/asset.html`.
+
+**Fontes e bibliotecas próprias.** A fonte Abel já é servida pelo site e pré-carregada. Para tirar também o Inter (Google Fonts) e o Leaflet e o Chart.js (CDNs), corre **uma vez** `python vendor.py` e versiona `static/assets/vendor/`. O script valida os ficheiros e guarda os seus hashes em `vendor.lock.json`; `python vendor.py --check` verifica-os sem rede. Os templates usam as cópias locais se existirem e, se não, a CDN, por isso o site funciona antes e depois. Sem o Inter local, mantém-se o pedido ao Google Fonts (só para o Inter). Licenças: Leaflet (BSD-2-Clause) e Chart.js (MIT) trazem o aviso no próprio ficheiro; o Inter é SIL OFL 1.1 e a licença é descarregada ao lado da fonte.
+
+**O GPX deixou de ser descarregado.** A página do trilho recebe o traçado simplificado e o perfil em linha (`<script id="track-data">`, ≈ 15 a 20 KB, em vez de centenas de KB de XML que alguns servidores nem comprimem) e as estatísticas escritas no HTML. O mapa, o gráfico e as fotografias usam esses dados, e o GPX completo só é descarregado por quem carregar em "Descarregar GPX". Sem o `profile` nos JSON de `data/gpx/` (gerados antes), o `trilho.js` volta a ler o GPX. As estatísticas aparecem agora com vírgula decimal (*28,15 km*), como nos cartões. Com este ficheiro, a colocação das fotografias no mapa passou a **interpolar** entre amostras em vez de escolher a mais próxima.
+
+**Cache de ficheiros estáticos.** Configura no servidor ou na CDN: HTML com revalidação, e `immutable` de um ano para `/css/*`, `/js/*` e as imagens geradas (têm hash no nome).
 
 ## 4. Como foi feita a migração
 
@@ -180,7 +239,7 @@ O Hugo não tem plugins nem geradores, e os templates não podem executar progra
 content/trilhos/<slug>/*.gpx  →  gpx_stats.py  →  data/gpx/<slug>.json  →  hugo.Data.gpx  →  cartões
 ```
 
-As chaves do JSON: `distance_km`, `distance_m`, `duration_seconds`, `duration_minutes`, `duration_formatted`, `started_at`, `finished_at`, `date`, `date_formatted`, `elevation_min_m`, `elevation_max_m`, `elevation_gain_m`, `elevation_loss_m`, `point_count`, `segment_count`. As chaves sem valor (GPX sem altitudes ou sem tempos) são omitidas.
+As chaves do JSON: `distance_km`, `distance_m`, `duration_seconds`, `duration_minutes`, `duration_formatted`, `started_at`, `finished_at`, `date`, `date_formatted`, `elevation_min_m`, `elevation_max_m`, `elevation_gain_m`, `elevation_loss_m`, `point_count`, `segment_count`, `track`, `profile`. As chaves sem valor (GPX sem altitudes ou sem tempos) são omitidas. O `track` é o traçado simplificado para o mapa global (Douglas–Peucker, no máximo ≈ 500 pontos, desvio ≈ 8 m face ao percurso real, 4 a 9 KB por trilho); o `profile` são 300 amostras igualmente espaçadas em distância (`[distância m, altitude m, lat, lon, segundos desde started_at]`, com altitude e segundos a `null` quando o GPX não os tem), para o gráfico de altitude e para colocar as fotografias; as estatísticas usam sempre os pontos originais.
 
 Regras de cálculo:
 - 1.º GPX por ordem alfabética; namespaces ignorados (GPX 1.0 e 1.1).
@@ -231,7 +290,9 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 |---|---|
 | `infinite-scroll.js` | `#post-cards > .post-card`, `#load-more` (com `rel="next"`), `#load-more-nav`, `#load-status` |
 | `filter.js` | `#archive-grid > .post-card[data-tags="slug1 slug2"]` e `.filter-button[data-filter="slug"]`. Os dois lados usam `urlize`, por isso coincidem mesmo com acentos. |
-| `trilho.js` | `main#conteudo[data-gpx][data-folder]`; `button.gallery-item[data-srcset][data-caption]` com um `<img>` com `width`/`height`; `#map`, `#elevationChart`, `#distance`, `#elevationGain`, `#elevationLoss`, `#duration`, `#points`, `#status`, `#page-loader`, `#modal` |
+| `trilho.js` | `script#track-data` (JSON do trilho: `track`, `profile`, `started_at`; sem ele lê o GPX de `data-gpx`); `main#conteudo[data-gpx][data-folder]`; `main#conteudo[data-photo-offset]`; `button.gallery-item[data-srcset][data-caption]` (opcionais: `data-taken`, `data-lat`, `data-lon`, para os marcadores no mapa) com um `<img>` com `width`/`height`; `#map`, `#elevationChart`, `#distance`, `#elevationGain`, `#elevationLoss`, `#duration`, `#points`, `#status`, `#page-loader`, `#modal` |
+| `mapa.js` | `#global-map[data-tracks]`, `#map-legend`, `#map-status`; o JSON de `data-tracks` é uma lista de `{title, url, date, year, km, duration, track}` |
+| `map-layers.js` | define `createTileLayers()`, usada por `trilho.js` e `mapa.js` (carregar depois do Leaflet) |
 | `site.js` | `#navbar`, `.mobile-toggle`, `.scroll-to-top` |
 | `entrada.css` | `.slideshow`, `.slideshow-image` com `--i`, `--slide-count`; ordem `input.menu-control` → `label.caminheiro` → `aside.sidebar` |
 
@@ -239,10 +300,17 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 
 - **Erro de template:** a mensagem do Hugo indica o ficheiro e a linha. Se a versão do Hugo for muito mais recente do que a documentada aqui, procura primeiro funções descontinuadas com `hugo build --logLevel info`.
 - **Os cartões não mostram distância/duração:** falta `data/gpx/<slug>.json`; corre `python gpx_stats.py` e lê os avisos (GPX em falta ou inválido).
+- **A pré-visualização de partilha está errada ou desatualizada:** as redes sociais guardam a imagem e o texto em cache. Depois de publicar ou alterar, força a atualização no Facebook Sharing Debugger ou no LinkedIn Post Inspector. Confirma também o `baseURL`.
+- **Uma fotografia não aparece no mapa:** o trilho não tem GPX com horas e a fotografia não tem GPS; ou foi tirada a mais de 10 minutos do intervalo do GPX; ou o relógio da câmara estava noutro fuso (usa `photo_offset`). A consola do browser indica quantas fotografias foram colocadas.
+- **A galeria não segue a ordem esperada:** a ordem é a da data EXIF. Fotografias editadas ou exportadas sem EXIF ficam no fim, por nome.
+- **O mapa global está vazio:** os `data/gpx/*.json` não têm o campo `track`; corre `python gpx_stats.py`.
 - **Fotografia rodada:** confirma que o ficheiro tem a etiqueta EXIF de orientação e que a imagem passa por `images.AutoOrient` (ver §5).
 - **"preset ... não existe":** o nome passado a `picture.html` tem de existir em `data/picture.yml`.
 - **O trilho aparece sem mapa:** não há `.gpx` na pasta do bundle, ou a extensão não é `.gpx`.
 - **Uma fotografia não aparece:** confirma que está na pasta do bundle e que é uma imagem processável (JPG, PNG, GIF, WebP, TIFF, BMP). SVG não é processado.
+- **O hero aparece sem imagem:** o fundo vem do `<style>` que `hero-head.html` escreve no `<head>`; confirma que o `hero_image` existe (bundle, `assets/front/`, caminho desde `assets/` ou URL descarregável). Num URL remoto o aviso *Não foi possível descarregar…* indica o motivo (sem rede, 404…).
+- **O site fica sem estilos ou sem JavaScript:** os ficheiros têm hash no nome e mudam a cada alteração; limpa a cache do browser e confirma que `hugo build` correu até ao fim. Em `hugo server` não há minificação nem hash.
+- **`vendor.py` falhou:** corre-o com rede; os ficheiros obrigatórios em falta continuam a vir da CDN. `--update-lock` só se uma alteração de conteúdo for de propósito.
 - **Capa ou slideshow vazios:** o aviso `assets/front/ tem N imagem(ns)` aparece na consola; coloca as imagens em `assets/front/` (não em `static/`).
 - **Build lenta em CI:** guarda `resources/_gen/` em cache entre execuções.
 - **Descontinuações:** `hugo build --logLevel info` lista-as.
@@ -254,6 +322,7 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 - [x] **Fase 3** — Templates e partials
 - [x] **Fase 4** — `gpx_stats.py` (estatísticas dos GPX)
 - [x] **Fase 5** — Limpeza de ficheiros e comentários não utilizados
+- [x] **Desempenho** — hero responsivo, CSS/JS com hash, fontes e bibliotecas próprias (`vendor.py`), GPX substituído pelo perfil
 - [ ] **Fase 6** — Deploy (workflow de CI com a versão do Hugo fixa e o passo do GPX) e domínio.
 
-Antes de publicar, rever os `TODO` de `hugo.yaml`: `baseURL` e `description`.
+Antes de publicar, rever os `TODO` de `hugo.yaml`: `baseURL` (usado também no canonical, no `og:image`, no feed RSS e no sitemap) e `description`.
