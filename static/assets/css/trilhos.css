@@ -683,3 +683,46 @@ footer p { margin: 0; }
   .trail-nav-next { text-align: left; }
   .map-card--global { height: 400px; min-height: 400px; }
 }
+
+
+/* 18. PÁGINA 404 — O TRILHO QUE SE PERDE
+   Um mapa com um traçado inventado que não chega a lado nenhum, e a saída para os
+   percursos que existem. Usado por: layouts/404.html.
+   ========================================================================== */
+.lost-intro { padding: 44px 32px 48px; text-align: center; }
+.lost-code {
+  margin: 0; color: var(--green-dark);
+  font: 400 clamp(4.5rem, 16vw, 9rem)/.9 var(--font-display); letter-spacing: 6px;
+}
+.lost-lead { max-width: 36rem; margin: 18px auto 0; color: var(--text); font-size: 1.1rem; text-wrap: balance; }
+
+/* Altura explícita: as regras responsivas do mapa põem height/min-height em .map-card. */
+.map-card--lost { height: 340px; min-height: 340px; }
+
+/* Marcador do fim do traçado: um "?" sobre o mar.
+   Especificidade reforçada: o CSS do Leaflet põe display:block em .leaflet-marker-icon,
+   e o leaflet.css é carregado depois de trilhos.css. */
+.leaflet-marker-icon.lost-pin {
+  display: grid; place-items: center;
+  border: 2px solid var(--white); border-radius: 50%;
+  background: var(--brown); color: var(--white);
+  font: 700 1rem/1 var(--font-body); box-shadow: var(--shadow-sm);
+}
+
+.lost-exit { padding: 32px; }
+.lost-exit .panel-title { margin-bottom: 20px; }
+.lost-list { margin: 0 0 28px; padding: 0; list-style: none; }
+.lost-item {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px;
+  padding: 14px 20px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.lost-item + .lost-item { margin-top: 10px; }
+.lost-link { color: var(--ink); font: 400 1.35rem/1.2 var(--font-display); letter-spacing: .5px; text-decoration: none; }
+.lost-link:hover, .lost-link:focus-visible { color: var(--green); }
+.lost-meta { color: var(--muted); font-size: .88rem; }
+.lost-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+@media (max-width: 640px) {
+  .map-card--lost { height: 400px; min-height: 400px; }
+}

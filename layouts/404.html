@@ -1,12 +1,60 @@
+{{ define "head_extra" }}
+  <!-- Leaflet CSS: obrigatório para o mapa. -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+{{ end }}
+
 {{ define "main" }}
 <main id="conteudo" class="section">
   <div class="container container--narrow">
-    <div class="panel" style="text-align:center">
-      <h1 style="font-size:4em;line-height:1;margin:30px 0">404</h1>
-      <p><strong>Página não encontrada :(</strong></p>
-      <p>A página que procura não existe ou foi movida.</p>
-      <p><a class="button" href="{{ "/" | relURL }}">Voltar ao início</a></p>
+
+    <div class="panel lost-intro">
+      <h1 class="lost-code">404<span class="visually-hidden"> — página não encontrada</span></h1>
+      <p class="lost-lead">Esta página não existe. O traçado abaixo também não chega a lado nenhum.</p>
     </div>
+
+    <div class="panel map-card map-card--lost" id="lost-map-card" hidden>
+      <div class="map-badge">Trilho sem destino</div>
+      <div class="map-canvas" id="lost-map" role="region" aria-label="Mapa de um traçado que começa em Rio, no Minho, e acaba no alto mar"></div>
+    </div>
+    <p class="map-note">Começa onde começa o GR 34. A partir daí é invenção — e acaba em alto mar.</p>
+    <p class="visually-hidden">O traçado começa em Rio, no Minho, e segue para noroeste até à foz do Minho, em Caminha. Depois sai do continente e continua por cima do Atlântico, até acabar em alto mar, longe de qualquer caminho.</p>
+
+    <div class="panel lost-exit">
+      <h2 class="panel-title">Estes, pelo menos, dão a algum lado</h2>
+      <ul class="lost-list">
+        {{- /* ordenados pela data do percurso (a do GPX), como no mapa global */ -}}
+        {{- $items := slice -}}
+        {{- range (where site.RegularPages "Section" "trilhos") -}}
+          {{- $items = $items | append (dict "page" . "date" (partial "trail-date.html" .)) -}}
+        {{- end -}}
+        {{- range sort $items "date" "desc" -}}
+          {{- $s := partial "gpx-stats.html" .page -}}
+          <li class="lost-item">
+            <a class="lost-link" href="{{ .page.RelPermalink }}">{{ .page.Title }}</a>
+            <span class="lost-meta">
+              {{- with $s -}}
+                {{- with .date_formatted }}{{ . }}{{ end -}}
+                {{- if isset . "distance_km" }} · {{ replace (printf "%.1f" .distance_km) "." "," }} km{{ end -}}
+                {{- with .duration_formatted }} · {{ . }}{{ end -}}
+              {{- end -}}
+            </span>
+          </li>
+        {{- end -}}
+      </ul>
+      <div class="lost-actions">
+        <a class="button" href="{{ "/percursos/" | relURL }}">Ver todos os percursos</a>
+        <a class="button" href="{{ "/mapa/" | relURL }}">Ver no mapa</a>
+        <a class="button" href="{{ "/" | relURL }}">Voltar ao início</a>
+      </div>
+    </div>
+
   </div>
 </main>
+{{ end }}
+
+{{ define "scripts" }}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="{{ "assets/js/map-layers.js" | relURL }}"></script>  <!-- camadas de mosaicos, partilhadas com os outros mapas -->
+  <script src="{{ "assets/js/site.js" | relURL }}" defer></script>    <!-- partilhado: navegação e "voltar ao topo" -->
+  <script src="{{ "assets/js/404.js" | relURL }}"></script>
 {{ end }}
