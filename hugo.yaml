@@ -60,3 +60,7 @@ params:
       slide_seconds: 8
       fade_seconds: 1
       images: []                  # lista fixa → desativa o sorteio
+
+caches:
+  images:
+    dir: :cacheDir/images
