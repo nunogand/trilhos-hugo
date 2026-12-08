@@ -1,0 +1,20 @@
+{
+  "name": "trilhos-hugo",
+  "version": "1.0.0",
+  "description": "Diário fotográfico de trilhos e percursos pedestres: mapa, perfil de elevação e galeria a partir de um ficheiro GPX e de fotografias, num site estático.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nunogand/trilhos-hugo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/nunogand/trilhos-hugo/issues"
+  },
+  "homepage": "https://github.com/nunogand/trilhos-hugo#readme"
+}

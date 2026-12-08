@@ -1,8 +1,6 @@
 ---
 title: "GR 34 - Serra Amarela"
 date: 2019-10-29
-aliases:
-  - /2019/10/29/GR_34.html   # URL antigo
 description: Curta descrição do trilho. Ponto final
-places: [Rio, Minho]
+places: [Serra Amarela, Gerês, Minho]
 ---
