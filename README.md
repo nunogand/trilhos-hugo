@@ -24,6 +24,7 @@ O site foi migrado de **Jekyll** para **Hugo**. Este documento explica como se t
 
 ```bash
 python gpx_stats.py          # 1.º: gera data/gpx/*.json (estatísticas, traçado e perfil dos GPX) — ver §4, fase 4
+python prepare_photos.py ORIGINAIS -o content/trilhos/NOME   # prepara as fotografias (pip install pillow) — ver "Fotografias"
 python vendor.py             # 1 vez: copia Leaflet, Chart.js e a fonte Inter para static/assets/vendor/ (ver "Desempenho")
 python -m unittest discover -p "test_*.py"   # testes do gpx_stats.py (opcional)
 hugo server                  # desenvolvimento, com recarregamento (http://localhost:1313)
@@ -71,6 +72,8 @@ gpx_stats.py               estatísticas e traçado simplificado dos GPX → dat
 test_gpx_stats.py          testes do script anterior
 vendor.py                  copia as bibliotecas e a fonte de terceiros para static/assets/vendor/
 test_vendor.py             testes do script anterior
+prepare_photos.py          prepara as fotografias para o repositório (masters de ≈ 1 MB)
+test_prepare_photos.py     testes do script anterior
 static/                    copiado tal como está: assets/fonts/, assets/vendor/ (vendor.py), favicons, manifest
 ```
 
@@ -80,7 +83,7 @@ static/                    copiado tal como está: assets/fonts/, assets/vendor/
 hugo new content trilhos/nome-do-trilho/index.md
 ```
 
-Depois, **na mesma pasta** `content/trilhos/nome-do-trilho/`, colocar o ficheiro `.gpx` (só um: se houver vários, usa-se o primeiro por ordem alfabética) e as fotografias. Editar o `index.md`:
+Depois, **na mesma pasta** `content/trilhos/nome-do-trilho/`, colocar o ficheiro `.gpx` (só um: se houver vários, usa-se o primeiro por ordem alfabética) e as fotografias **já preparadas** (ver "Fotografias"). Editar o `index.md`:
 
 ```yaml
 ---
@@ -122,10 +125,21 @@ Todos estes URLs são absolutos e derivam do `baseURL` de `hugo.yaml`. Com o val
 **Galeria por data de captura.** As fotografias aparecem por ordem da data EXIF (as sem data ficam no fim, por nome), não pelo nome do ficheiro. Sem legenda própria (`captions`), a legenda da lightbox é a data e hora da captura (*21/06/2020, 09:14*), e o texto alternativo passa a *"Fotografia 3 de 25 — Parque da Lameira"*; com legenda própria, serve para ambos.
 
 **Fotografias no mapa.** Cada fotografia ganha um marcador (uma câmara) no mapa do trilho; clicar abre-a na lightbox. A posição vem, por esta ordem:
-1. do **GPS da câmara** (EXIF `GPSLatitude/GPSLongitude`), se existir;
+1. do **GPS da câmara**, se a fotografia o tiver e o Hugo o ler (por omissão não lê: ver abaixo);
 2. senão, do **ponto do GPX mais próximo da hora da captura**. Só são colocadas fotografias tiradas dentro do intervalo do GPX (com 10 minutos de folga).
 
 Fotografias a menos de 25 m umas das outras partilham um marcador com o número delas. A camada "Fotografias" liga-se e desliga-se no controlo de camadas do mapa.
+
+**O GPS não funciona por omissão.** O Hugo ignora os campos GPS do EXIF (`Meta.Lat` e `Meta.Long` devolvem 0) a menos que a configuração os inclua, e o `prepare_photos.py` também os retira das fotografias. Por isso, com a configuração por omissão as fotografias são sempre colocadas pela hora da captura. Para usar o GPS da câmara, juntam-se as duas coisas: preparar as fotografias com `--keep-gps` e acrescentar a `hugo.yaml`:
+
+```yaml
+imaging:
+  meta:
+    fields: ['**']
+    sources: [exif, iptc]
+```
+
+Isto aumenta o tempo e a cache do build, e publica as coordenadas no HTML (`data-lat`/`data-lon`) e, nas fotografias do repositório, no EXIF dos ficheiros.
 
 A hora EXIF é a hora local do relógio da câmara, sem fuso. O Hugo interpreta-a no `timeZone` de `hugo.yaml` (`Europe/Lisbon`) para a comparar com as horas (UTC) do GPX. Se o relógio da câmara estava desacertado ou noutro fuso, corrige com `photo_offset` no front matter do trilho, em minutos (por exemplo, `photo_offset: -60` se as fotografias aparecem uma hora adiantadas). O caption da lightbox mostra a hora EXIF tal como o Hugo a lê, o que ajuda a acertar o valor.
 
@@ -148,6 +162,44 @@ A hora EXIF é a hora local do relógio da câmara, sem fuso. O Hugo interpreta-
 **Fontes e bibliotecas próprias.** A fonte Abel já é servida pelo site e pré-carregada. Para tirar também o Inter (Google Fonts) e o Leaflet e o Chart.js (CDNs), corre **uma vez** `python vendor.py` e versiona `static/assets/vendor/`. O script valida os ficheiros e guarda os seus hashes em `vendor.lock.json`; `python vendor.py --check` verifica-os sem rede. Os templates usam as cópias locais se existirem e, se não, a CDN, por isso o site funciona antes e depois. Sem o Inter local, mantém-se o pedido ao Google Fonts (só para o Inter). Licenças: Leaflet (BSD-2-Clause) e Chart.js (MIT) trazem o aviso no próprio ficheiro; o Inter é SIL OFL 1.1 e a licença é descarregada ao lado da fonte.
 
 **O GPX deixou de ser descarregado.** A página do trilho recebe o traçado simplificado e o perfil em linha (`<script id="track-data">`, ≈ 15 a 20 KB, em vez de centenas de KB de XML que alguns servidores nem comprimem) e as estatísticas escritas no HTML. O mapa, o gráfico e as fotografias usam esses dados, e o GPX completo só é descarregado por quem carregar em "Descarregar GPX". Sem o `profile` nos JSON de `data/gpx/` (gerados antes), o `trilho.js` volta a ler o GPX. As estatísticas aparecem agora com vírgula decimal (*28,15 km*), como nos cartões. Com este ficheiro, a colocação das fotografias no mapa passou a **interpolar** entre amostras em vez de escolher a mais próxima.
+
+### Fotografias: peso do repositório e do build
+
+**Masters em vez de originais.** Uma fotografia da câmara (14 MP, JPEG q98) pesa ≈ 7 MB e o site nunca serve mais de 2560 px de largura. `prepare_photos.py` (precisa do Pillow: `pip install pillow`) gera a partir do original um JPEG com os píxeis endireitados, o lado maior em 2560 px, qualidade 85, progressivo, com um EXIF mínimo (data da captura, autor e direitos) e **sem GPS**: ≈ 1 MB por foto, ou seja, 86 % menos. Nas tuas 9 fotografias, de 62,5 MB para 8,8 MB.
+
+```bash
+# fluxo recomendado: os originais ficam FORA do repositório (disco externo, nuvem, ou a pasta "originais/", que o git ignora)
+python prepare_photos.py ~/fotos/marao -o content/trilhos/marao
+
+# fotografias que já estão no repositório: substitui-as e guarda antes os originais
+python prepare_photos.py content/trilhos --in-place --backup ../originais
+python prepare_photos.py assets/front --in-place --backup ../originais --long-edge 3000
+```
+
+Opções: `--long-edge`, `--quality`, `--keep-gps`, `--dry-run` (só mostra) e `--force`. Ficheiros já preparados são ignorados, por isso correr o script outra vez não volta a comprimir. **Guarda os originais:** o script trabalha sobre cópias, mas com `--in-place --no-backup` o original perde-se. Com 25 fotografias por trilho, um trilho pesa ≈ 26 MB em vez de 174 MB, e o repositório só chega a 1 GB (o limite recomendado pelo GitHub) com ≈ 38 trilhos, em vez de ≈ 6. Se os originais já estiverem no histórico do git, reduzi-los agora não encolhe o `.git`.
+
+**Menos variantes por imagem (e o AVIF mantém-se).** Em `data/picture.yml`:
+
+| Preset | Antes | Agora |
+|---|---|---|
+| Miniatura da galeria | AVIF + WebP + JPEG × 5 larguras (15 ficheiros) | AVIF + WebP × 480/800/1100 (6) |
+| Cartão (e cartão vertical, que reutiliza os mesmos) | × 6 larguras (18) | × 360/720/1100 (6) |
+| Lightbox | WebP × 800/1280/1920/2560 (4) | WebP × 1280/1920/2560 (3) |
+| Slideshow | AVIF + WebP + JPEG × 4 larguras (12 por imagem) | AVIF + WebP × 960/1920/2560 (6) |
+
+Tirou-se o JPEG (todos os browsers atuais suportam WebP, que fica como recurso) e as larguras que quase nunca eram escolhidas. Por foto da galeria, de 19 para 9 ficheiros publicados. Se o original for mais largo do que a maior versão gerada mas não passar da maior pedida (uma foto vertical de 1707 px com larguras até 2560), junta-se a largura original em vez de ficar nos 1280 px.
+
+**O AVIF mantém-se, e custa pouco.** À velocidade por omissão do Hugo (`imaging.avif.encoderSpeed: 10`, a mais rápida), codificar um AVIF custa cerca de 1,7 vezes o tempo de um WebP e poupa ≈ 21 % nos bytes (medido nos teus ficheiros com a mesma velocidade). Não baixes o `encoderSpeed`: a 6, o AVIF ficava só 2 % mais pequeno e demorava 13 a 15 vezes mais. Mesmo assim, o `hugo build` só é rápido se tiver a cache `resources/_gen`: se a CI não a guardar, todas as imagens são codificadas de novo em cada deploy. Em GitHub Actions:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: resources/_gen
+    key: hugo-imagens-${{ hashFiles('content/**/*.JPG', 'content/**/*.jpg', 'assets/front/**', 'data/picture.yml', 'hugo.yaml') }}
+    restore-keys: hugo-imagens-
+```
+
+Medido com os teus ficheiros (codificadores do Pillow; os do Hugo diferem, mas as proporções valem): por foto da galeria, ≈ 2,8 MB e 19 ficheiros antes, ≈ 2,1 MB e 9 agora; por capa, ≈ 3,2 MB e 21 ficheiros antes, ≈ 1,2 MB e 9 agora.
 
 **Cache de ficheiros estáticos.** Configura no servidor ou na CDN: HTML com revalidação, e `immutable` de um ano para `/css/*`, `/js/*` e as imagens geradas (têm hash no nome).
 
@@ -279,7 +331,7 @@ Os comentários que descreviam a origem do projeto foram reescritos; este README
 - **Página 404:** texto traduzido para português (estava em inglês).
 - **Etiquetas ordenadas** com `sort` do Hugo (distingue maiúsculas de minúsculas, ao contrário do `sort_natural` do Liquid). Se algum dia houver etiquetas em minúsculas e maiúsculas misturadas, a ordem pode surpreender.
 - **`<html lang>`** é `pt-PT` em todas as páginas (antes variava entre `pt` e `pt-PT`).
-- **Orientação EXIF:** todas as imagens processadas passam por `images.AutoOrient` antes de serem redimensionadas (miniaturas, lightbox, hero e imagens de fundo), para que fotografias tiradas na vertical não apareçam rodadas.
+- **Orientação EXIF:** as fotografias preparadas por `prepare_photos.py` já têm os píxeis endireitados e o Hugo não faz nada. As que ainda tenham uma orientação EXIF de 2 a 8 (fotografias novas, sem preparar) passam por `images.AutoOrient` antes de serem redimensionadas (`_partials/oriented.html`), em todas as variantes: miniaturas, lightbox, hero e imagens de fundo.
 - **Formatos de imagem:** `avif → webp → original`. A ordem importa: o browser escolhe o primeiro `<source>` que suporta, por isso o AVIF tem de vir antes do WebP. A lightbox usa só o 1.º formato do seu preset (webp).
 
 ## 6. Contratos entre HTML e JavaScript
@@ -301,10 +353,10 @@ O CSS e o JS não foram alterados: dependem da marcação gerada, por isso estes
 - **Erro de template:** a mensagem do Hugo indica o ficheiro e a linha. Se a versão do Hugo for muito mais recente do que a documentada aqui, procura primeiro funções descontinuadas com `hugo build --logLevel info`.
 - **Os cartões não mostram distância/duração:** falta `data/gpx/<slug>.json`; corre `python gpx_stats.py` e lê os avisos (GPX em falta ou inválido).
 - **A pré-visualização de partilha está errada ou desatualizada:** as redes sociais guardam a imagem e o texto em cache. Depois de publicar ou alterar, força a atualização no Facebook Sharing Debugger ou no LinkedIn Post Inspector. Confirma também o `baseURL`.
-- **Uma fotografia não aparece no mapa:** o trilho não tem GPX com horas e a fotografia não tem GPS; ou foi tirada a mais de 10 minutos do intervalo do GPX; ou o relógio da câmara estava noutro fuso (usa `photo_offset`). A consola do browser indica quantas fotografias foram colocadas.
+- **Uma fotografia não aparece no mapa:** o trilho não tem GPX com horas e (sem `--keep-gps` e sem `imaging.meta`) o GPS não conta; ou foi tirada a mais de 10 minutos do intervalo do GPX; ou o relógio da câmara estava noutro fuso (usa `photo_offset`). A consola do browser indica quantas fotografias foram colocadas.
 - **A galeria não segue a ordem esperada:** a ordem é a da data EXIF. Fotografias editadas ou exportadas sem EXIF ficam no fim, por nome.
 - **O mapa global está vazio:** os `data/gpx/*.json` não têm o campo `track`; corre `python gpx_stats.py`.
-- **Fotografia rodada:** confirma que o ficheiro tem a etiqueta EXIF de orientação e que a imagem passa por `images.AutoOrient` (ver §5).
+- **Fotografia rodada:** se a fotografia foi preparada com `prepare_photos.py`, os píxeis já devem estar endireitados (corre-o com `--force` a partir do original). Se é nova e não foi preparada, confirma que tem a etiqueta EXIF de orientação (`_partials/oriented.html` aplica-a).
 - **"preset ... não existe":** o nome passado a `picture.html` tem de existir em `data/picture.yml`.
 - **O trilho aparece sem mapa:** não há `.gpx` na pasta do bundle, ou a extensão não é `.gpx`.
 - **Uma fotografia não aparece:** confirma que está na pasta do bundle e que é uma imagem processável (JPG, PNG, GIF, WebP, TIFF, BMP). SVG não é processado.

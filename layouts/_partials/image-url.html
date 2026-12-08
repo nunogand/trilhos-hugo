@@ -9,8 +9,8 @@
 {{- $r := partial "image-source.html" . -}}
 {{- $url := $r.url -}}
 {{- with $r.res -}}
-  {{- /* EXIF: endireita a imagem; depois só reduz (nunca amplia) e converte sempre para WebP */ -}}
-  {{- $img := .Filter images.AutoOrient -}}
+  {{- /* EXIF: endireita a imagem (se for preciso); depois só reduz (nunca amplia) e converte sempre para WebP */ -}}
+  {{- $img := partial "oriented.html" . -}}
   {{- $spec := cond (gt $img.Width $w) (printf "resize %dx webp" $w) "webp" -}}
   {{- with $img.Process $spec }}{{ $url = .RelPermalink }}{{ end -}}
 {{- end -}}

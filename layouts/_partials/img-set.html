@@ -13,6 +13,13 @@
   {{- if le . $img.Width }}{{ $ws = $ws | append . }}{{ end -}}
 {{- end -}}
 {{- if not $ws }}{{ $ws = slice $img.Width }}{{ end -}}
+{{- /* Se o original for bastante mais largo do que a maior largura gerada mas não ultrapassar a maior pedida
+       (por exemplo, uma foto vertical de 1707 px com larguras até 2560), junta-se a largura original como
+       última versão, em vez de ficar nos 1280 px. */ -}}
+{{- $top := 0 -}}
+{{- range .widths }}{{ if gt . $top }}{{ $top = . }}{{ end }}{{ end -}}
+{{- $biggest := index $ws (sub (len $ws) 1) -}}
+{{- if and (gt $img.Width $biggest) (le $img.Width $top) (gt (mul $img.Width 100) (mul $biggest 115)) }}{{ $ws = $ws | append $img.Width }}{{ end -}}
 {{- $mid := div (len $ws) 2 -}}
 {{- $parts := slice -}}
 {{- $srcR := $img -}}

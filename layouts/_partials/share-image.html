@@ -55,7 +55,7 @@
 {{- $out := "" -}}
 {{- if $res -}}
   {{- if reflect.IsImageResourceProcessable $res -}}
-    {{- $oriented := $res.Filter images.AutoOrient -}}
+    {{- $oriented := partial "oriented.html" $res -}}
     {{- $card := $oriented.Fill "1200x630 jpg q85" -}}
     {{- $out = dict "url" $card.Permalink "width" $card.Width "height" $card.Height -}}
   {{- end -}}

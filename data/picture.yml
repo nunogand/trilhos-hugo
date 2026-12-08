@@ -20,9 +20,8 @@ presets:
   front_slideshow:
     formats:
       - avif          # o mais pequeno, mas a codificação é mais lenta
-      - webp
-      - original
-    widths: [960, 1280, 1920, 2560]
+      - webp          # recurso para os browsers sem AVIF (sem JPEG: todos os browsers atuais suportam WebP)
+    widths: [960, 1920, 2560]
     size: "100vw"
     dimension_attributes: true
     attributes:
@@ -36,8 +35,8 @@ presets:
   #   >1180 px → duas colunas                            (≈ 341 px)
   # ---------------------------------------------------------------------------
   card:
-    formats: [avif, webp, original]
-    widths: [360, 480, 720, 960, 1280, 1500]
+    formats: [avif, webp]
+    widths: [360, 720, 1100]
     sizes:
       w768: 'calc(100vw - 32px)'
       w1180: '416px'
@@ -52,8 +51,8 @@ presets:
   #   ≤1180 → 2 colunas, com painel lateral de 250 px
   #   >1180 → 3 colunas (≈ 357 px)
   card_vertical:
-    formats: [avif, webp, original]
-    widths: [360, 480, 720, 960, 1280, 1500]
+    formats: [avif, webp]
+    widths: [360, 720, 1100]       # as mesmas do "card": o Hugo reutiliza os ficheiros, não gera outros
     sizes:
       w768: 'calc(100vw - 32px)'
       w960: 'calc(50vw - 34px)'
@@ -68,8 +67,8 @@ presets:
   #   ≤640 → 1 coluna · ≤960 → 2 colunas · >960 → 3 colunas (máx. ≈ 364 px)
   # ---------------------------------------------------------------------------
   gallery_thumb:
-    formats: [avif, webp, original]
-    widths: [320, 480, 640, 800, 1100]
+    formats: [avif, webp]
+    widths: [480, 800, 1100]
     sizes:
       w640: 'calc(100vw - 80px)'
       w960: 'calc(50vw - 54px)'
@@ -85,4 +84,4 @@ presets:
   # ---------------------------------------------------------------------------
   modal_srcset:
     formats: [webp]
-    widths: [800, 1280, 1920, 2560]
+    widths: [1280, 1920, 2560]

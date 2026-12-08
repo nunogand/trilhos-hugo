@@ -12,7 +12,7 @@
 */ -}}
 {{- /* EXIF: endireita a imagem (rotação/espelho) antes de a redimensionar */ -}}
 {{- $imgOriginal := .img -}}
-{{- $img := $imgOriginal.Filter images.AutoOrient -}}
+{{- $img := partial "oriented.html" $imgOriginal -}}
 
 {{- $conf := index hugo.Data.picture.presets .preset -}}
 {{- if not $conf }}{{ errorf "picture.html: o preset %q não existe em data/picture.yml" .preset }}{{ end -}}

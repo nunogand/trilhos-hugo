@@ -1,0 +1,14 @@
+{{- /*
+  A imagem com a orientação EXIF aplicada aos píxeis. Contexto: um recurso de imagem processável.
+  Só usa o filtro images.AutoOrient se a orientação não for a normal (EXIF Orientation de 2 a 8). As fotografias
+  preparadas por prepare_photos.py já têm os píxeis endireitados (Orientation 1 ou ausente) e passam sem filtro:
+  poupa-se um passo de processamento e uma compressão. Fotografias novas, sem preparar, continuam a ficar certas.
+  Devolve: o próprio recurso, ou o recurso endireitado.
+*/ -}}
+{{- $img := . -}}
+{{- if reflect.IsImageResourceWithMeta . -}}
+  {{- with .Meta -}}
+    {{- if gt .Orientation 1 }}{{ $img = $.Filter images.AutoOrient }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $img -}}

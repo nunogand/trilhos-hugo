@@ -158,7 +158,7 @@
             {{- if $when }}{{ $caption = $when }}{{ else }}{{ $caption = printf "Foto %d" (add $i 1) }}{{ end }}
             {{- $alt = printf "Fotografia %d de %d — %s" (add $i 1) (len $rows) $.Title }}
           {{- end }}
-          {{- $modal := partial "img-set.html" (dict "img" ($p.Filter images.AutoOrient) "widths" $modalConf.widths "format" $modalFmt) }}
+          {{- $modal := partial "img-set.html" (dict "img" (partial "oriented.html" $p) "widths" $modalConf.widths "format" $modalFmt) }}
           <button type="button" class="gallery-item" aria-label="Ampliar: {{ $caption }}"
                   data-srcset="{{ $modal.srcset }}" data-caption="{{ $caption }}"
                   {{- with $row.taken }} data-taken="{{ . }}"{{ end }}
